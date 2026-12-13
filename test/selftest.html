@@ -1875,6 +1875,20 @@
     add(`sensor.${ctl}_aktiver_fehler`, 'controller_current_error', 'OK');
     add('sensor.vr_70_mixer_expansion_module_vr_70_aktiver_fehler', 'vr70_current_error', 'OK');
     add(`binary_sensor.${ctl}_aktiver_fehler`, 'active_fault', 'off');
+    // The additions of the integration's maintainer (#547, R91g): condenser outlet, one-time charge, away mode, the cooling and aux
+    // counters, hours and starts per use, the zone mode as a control.
+    add(`sensor.${ou}_kondensator_flussigkeitsaustrittstemperatur`, 'condensate_temp', '30.2', '°C');
+    add(`switch.${ctl}_einmalige_warmwasserladung`, 'dhw_boost_switch', 'off');
+    add(`switch.${ctl}_abwesenheitsmodus`, 'holiday_mode_switch', 'on');
+    add(`select.${ctl}_betriebsart_zone_1`, 'z1_op_mode', 'auto');
+    add(`sensor.${ou}_stromverbrauch_kuhlen_gesamt`, 'energy_electric_cool', '20100', 'Wh');
+    add(`sensor.${ou}_historischer_kuhl_eer`, 'calculated_cool_eer', '3.4');
+    add(`sensor.${st}_energie_zusatzheizung`, 'vwzio_heater_energy', '42', 'kWh');
+    add(`sensor.${ou}_betriebsstunden_verdichter_heizen`, 'stats_compressor_hc_hours', '2700', 'h');
+    add(`sensor.${ou}_betriebsstunden_verdichter_warmwasser`, 'stats_compressor_hwc_hours', '420', 'h');
+    add(`sensor.${ou}_verdichterstarts_heizen`, 'stats_compressor_hc_starts', '3900');
+    add(`sensor.${ou}_verdichterstarts_warmwasser`, 'stats_compressor_hwc_starts', '480');
+    add(`sensor.${ou}_verdichterstarts_kuhlen`, 'stats_compressor_cool_starts', '30');
     const hass = () => hassOf({ ...states }, registry);
     check(C.getStubConfig(hass()).preset === 'arotherm_ebusd', `aroTHERM (arotherm-genia-ebusd) is detected (${JSON.stringify(C.getStubConfig(hass()))})`);
     const r = C._resolve({ preset: 'arotherm_ebusd' }, hass()); const e = r.entities;
@@ -1912,6 +1926,11 @@
     set(`sensor.${ou}_drehzahl_lufter_2`, '410'); twoFans.hass = hass(); await wait(5);
     check(fanOn('fan2'), 'aroTHERM: the second fan turns from its own speed');
     twoFans.remove(); delete states[`sensor.${ou}_drehzahl_lufter_2`]; delete registry[`sensor.${ou}_drehzahl_lufter_2`];
+    check(e.liquid_temp === `sensor.${ou}_kondensator_flussigkeitsaustrittstemperatur` && e.dhw_once === `switch.${ctl}_einmalige_warmwasserladung`
+      && e.program === `switch.${ctl}_abwesenheitsmodus`
+      && r.presetControls.join() === [`select.${ctl}_betriebsart_zone_1`, `select.${ctl}_warmwasserbetriebsart`, `number.${ctl}_warmwasser_solltemperatur`,
+        `switch.${ctl}_einmalige_warmwasserladung`, `switch.${ctl}_abwesenheitsmodus`].join(),
+    `aroTHERM: condenser outlet, one-time charge and away mode; zone and hot-water mode, target and both switches as controls (#547: ${r.presetControls.join(', ')})`);
     const findings = C._checks({ preset: 'arotherm_ebusd' }, hass(), r).map((f) => `${f.key}:${f.code}`);
     check(!findings.length, `aroTHERM: the mapping passes the plausibility checks (${findings.join(', ')})`);
     const card = mount({ preset: 'arotherm_ebusd' }, hass()); await wait(20);
@@ -1922,6 +1941,12 @@
       && card._tileMap.heat_dhw?.total === `sensor.${ou}_thermische_energie_warmwasser`
       && card._tileMap.heat_heating?.total === `sensor.${ou}_thermische_energie_heizen` && !card._tileMap.heat,
     `aroTHERM: tiles from the lifetime counters and COPs; heat per use, no combined heat tile from one counter (${JSON.stringify(card._tileMap.cop_heating)} / ${JSON.stringify(card._tileMap.heat)})`);
+    const tm = card._tileMap;
+    check(tm.energy_cooling?.total === `sensor.${ou}_stromverbrauch_kuhlen_gesamt` && tm.cop_cooling?.total === `sensor.${ou}_historischer_kuhl_eer`
+      && tm.energy_aux?.total === `sensor.${st}_energie_zusatzheizung` && tm.hours_heating?.total === `sensor.${ou}_betriebsstunden_verdichter_heizen`
+      && tm.hours_dhw?.total === `sensor.${ou}_betriebsstunden_verdichter_warmwasser` && tm.cycles_heating?.total === `sensor.${ou}_verdichterstarts_heizen`
+      && tm.cycles_dhw?.total === `sensor.${ou}_verdichterstarts_warmwasser` && tm.cycles_cooling?.total === `sensor.${ou}_verdichterstarts_kuhlen` && !tm.solar_thermal,
+    `aroTHERM: cooling electricity and EER, aux energy, hours and starts per use as tiles; no solar tile without its sensor (#547: ${JSON.stringify(tm.cycles_cooling)})`);
     // The details have no total COP from the heating counter alone (it would leave out the hot water).
     check(!card._drawerRows().flatMap(([, rows]) => rows).some((x) => x && ['heat_total', 'cop_total'].includes(x[0])),
       'aroTHERM: no heat total and no total COP in the details');
@@ -9604,6 +9629,18 @@
       check(vl.width > 0 && vl.x >= box.x + box.width && (title.y + title.height <= vl.y || title.x >= vl.x + vl.width),
         `separator${pp ? ' and primary pump' : ''}: the flow temperature stays clear of the heat pump box and the separator title (${JSON.stringify({ vl: [vl.x, vl.y, vl.width], title: [title.x, title.y + title.height] })})`);
       lab.remove();
+    }
+    // #609: the system pressure gauge leaves the return beside the heat pump, where the separator stands and the boiler's flow
+    // rises: with a separator it stands on the consumers' return along the bottom, with a parallel boiler right of the riser, the value above the dial.
+    for (const [variant, extra] of [['separator', { hydraulic_separator: true }], ['separator and boiler', { hydraulic_separator: true }], ['parallel boiler', { boiler_parallel: true }]]) for (const pp of [false, true]) {
+      const ents = { ...ids, system_pressure: 'sensor.sys', ...(variant === 'separator' ? { boiler_state: null } : {}) };
+      const g = mount({ ...base, ...extra, primary_pump: pp, entities: ents }, hassOf(state(true, true, { 'sensor.sys': ['1.9', 'bar'] }))); await wait(10);
+      const R = g.shadowRoot; const dial = R.querySelector('#pressure-system circle.gauge'); const label = R.getElementById('t-system-pressure').getBBox();
+      const sepB = R.querySelector('.sep-box')?.getBBox(); const tee = g._hybridGeo().tee;
+      const clearSep = !sepB || label.x >= sepB.x + sepB.width || label.y >= sepB.y + sepB.height;
+      const ok = variant === 'parallel boiler' ? +dial.getAttribute('cx') - 9 > tee + 4 && label.x > tee + 4 && label.x + label.width <= 416 : +dial.getAttribute('cx') === 430 && label.x > 438;
+      check(!!dial && label.width > 0 && clearSep && ok, `#609 ${variant}${pp ? ' and primary pump' : ''}: the pressure gauge and its value stay clear of the separator and the boiler's riser (${JSON.stringify({ cx: dial?.getAttribute('cx'), label: [label.x, label.y, label.width].map(Math.round) })})`);
+      g.remove();
     }
     const brineSep = mount({ ...base, hydraulic_separator: true, source_type: 'brine' }, hassOf(state(true, false))); await wait(10);
     check(!brineSep._parts.separator && !brineSep._parts.boilerParallel && has(brineSep, 'f-boiler'), 'a boiler in series (ground loop) takes the separator\'s stretch: no separator');

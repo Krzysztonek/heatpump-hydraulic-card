@@ -1,10 +1,9 @@
 {
   "preset": "emsesp",
   "reviewed": {
-    "date": "2026-12-08",
-    "at": "2026-12-08T10:37:25Z",
-    "version": "v3.9.1",
-    "note": "dev only, no release: HA climate hvac_action template follows the boolean format (97f6c89), fault and service codes, dashboard and formatting; boiler_hpactivity and the mapped entities unchanged (#587)."
+    "date": "2026-12-13",
+    "at": "2026-12-13T08:40:59Z",
+    "version": "v3.9.1"
   },
   "unmapped": {
     "hc_return": "EMS-ESP reports per circuit the flow temperature of the mixer module (MM100) and the thermostat values, no return."

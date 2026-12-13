@@ -28,4 +28,6 @@ What you get:
 - the hydraulic station's operating hours and on/off cycles as the backup heater (aux hours and starts); on the installation that reported them they matched the heater (1.5 h against 4,165 h of the compressor)
 - trouble codes
 
-The Vaillant cloud API has no return temperature and no compressor state, and values update every few minutes. Use `index: {hc: 1, dhw: 1}` for a second circuit or DHW system.
+The Vaillant cloud API has no return temperature and no compressor state, and values update every few minutes.
+
+**Daily energy refresh.** myPyllant fetches the daily energy once at start. Since its v0.9.24 the refresh once per night is an option again, off by default (it was always on in v0.9.23). Without it, and without the refresh automation from the myPyllant documentation or "seconds between energy data updates", the energy tiles keep the values from the start of Home Assistant. Turn on "Refresh energy data once per night at 00:30" in the integration's options, or keep your refresh automation. Use `index: {hc: 1, dhw: 1}` for a second circuit or DHW system.
