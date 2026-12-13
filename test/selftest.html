@@ -1750,6 +1750,67 @@
       { 'sensor.x_water_pressure': { platform: 'other' }, 'binary_sensor.x_compressor': { platform: 'other' } }), 'LG: a water pressure sensor of another platform is not LG');
   }
   {
+    // #634: flexoTHERM (HMU00) with VRC 700 through vaillant-ebus (cmarqu). Entities by translation key (platform vaillant_ebus);
+    // circuits and zones share one key, the number stands in the name.
+    const states = {}; const registry = {};
+    const add = (id, tk, state, unit, name) => {
+      states[id] = { entity_id: id, state, attributes: { ...(unit ? { unit_of_measurement: unit } : {}), ...(name ? { friendly_name: name } : {}) } };
+      registry[id] = { platform: 'vaillant_ebus', translation_key: tk };
+    };
+    add('sensor.hmu_energy_manager_state', 'energy_manager_state', 'Heating');
+    add('binary_sensor.hmu_pump_state', 'pump_state', 'on');
+    add('sensor.hmu_compressor_power', 'compressor_power', '1.6', 'kW');
+    add('sensor.hmu_thermal_output', 'thermal_output', '4.9', 'kW');
+    add('sensor.hmu_flow_temperature', 'flow_temperature', '34.1', '°C');
+    // RunDataReturnTemp reads a denormal on this firmware; Status01.temp_1 is the return.
+    add('sensor.hmu_return_temperature', 'return_temperature', '1.4e-41', '°C');
+    add('sensor.hmu_return_temperature_2', 'return_temperature', '28.6', '°C');
+    add('sensor.hmu_source_temp_input', 'source_temp_input', '7.9', '°C');
+    add('sensor.hmu_source_temp_output', 'source_temp_output', '4.8', '°C');
+    add('sensor.hmu_source_pressure', 'source_pressure', '1.7', 'bar');
+    add('sensor.hmu_air_inlet_temperature', 'air_inlet_temperature', '-40', '°C');
+    add('sensor.hmu_eev_steps_total', 'eev_steps_total', '1284021');
+    add('sensor.hmu_error', 'error', 'none');
+    add('sensor.hmu_compressor_hours_total', 'compressor_hours_total', '12034', 'h');
+    add('sensor.hmu_compressor_starts', 'compressor_starts', '8121');
+    add('sensor.hmu_heating_electricity_total', 'heating_electricity_total', '20410000', 'Wh');
+    // No tank on this installation: the integration keeps its sensor, unknown.
+    add('sensor.hmu_hot_water_temperature', 'hot_water_temperature', 'unknown', '°C');
+    add('sensor.vrc700_outside_temperature', 'outside_temperature', '3.5', '°C');
+    add('sensor.vrc700_water_pressure', 'water_pressure', '1.9', 'bar');
+    add('sensor.vrc700_flow_temperature_hc2', 'flow_temperature_hc_n', '31.0', '°C', 'VRC 700 Flow Temperature (HC2)');
+    add('sensor.vrc700_flow_temperature_hc1', 'flow_temperature_hc_n', '33.5', '°C', 'VRC 700 Flow Temperature (HC1)');
+    add('sensor.vrc700_flow_temperature_target_hc1', 'flow_temperature_target_hc_n', '34.0', '°C', 'VRC 700 Flow Temperature Target (HC1)');
+    add('sensor.vrc700_flow_temperature_target_hc2', 'flow_temperature_target_hc_n', '31.5', '°C', 'VRC 700 Flow Temperature Target (HC2)');
+    add('binary_sensor.vrc700_pump_status_hc2', 'pump_status_hc_n', 'off', null, 'VRC 700 Pump Status (HC2)');
+    add('binary_sensor.vrc700_pump_status_hc1', 'pump_status_hc_n', 'on', null, 'VRC 700 Pump Status (HC1)');
+    add('number.vrc700_day_temperature_z1', 'day_temperature_z_n', '21', '°C', 'VRC 700 Day Temperature (Z1)');
+    add('number.vrc700_day_temperature_z2', 'day_temperature_z_n', '20', '°C', 'VRC 700 Day Temperature (Z2)');
+    add('select.vrc700_operation_mode_z1', 'operation_mode_z_n', 'auto', null, 'VRC 700 Operation Mode (Z1)');
+    const hass = () => hassOf({ ...states }, registry);
+    const stub = C.getStubConfig(hass());
+    check(stub.preset === 'vaillant_ebus' && stub.source_type === 'brine', `vaillant-ebus is detected, a unit with source pressure as brine (${JSON.stringify(stub)})`);
+    const r = C._resolve({ preset: 'vaillant_ebus' }, hass()); const e = r.entities;
+    check(r.ready && e.mode === 'sensor.hmu_energy_manager_state' && e.compressor === 'binary_sensor.hmu_pump_state' && e.flow === 'sensor.hmu_flow_temperature'
+      && e.return === 'sensor.hmu_return_temperature_2' && e.source_in === 'sensor.hmu_source_temp_input' && e.source_out === 'sensor.hmu_source_temp_output',
+    `vaillant-ebus core: of two return temperatures the one with a reading, not the denormal; brine in and out (${e.return} / ${e.source_in})`);
+    check(JSON.stringify(r.sums.heat) === JSON.stringify(['sensor.hmu_thermal_output', 'sensor.hmu_compressor_power']) && e.power === 'sensor.hmu_compressor_power',
+      `vaillant-ebus: heat is the environmental yield plus the compressor power (${JSON.stringify(r.sums.heat)})`);
+    check(e.hc_flow === 'sensor.vrc700_flow_temperature_hc1' && e.hc_setpoint === 'sensor.vrc700_flow_temperature_target_hc1'
+      && e.hc_pump === 'binary_sensor.vrc700_pump_status_hc1' && e.room_target === 'number.vrc700_day_temperature_z1' && e.system_pressure === 'sensor.vrc700_water_pressure',
+    `vaillant-ebus: circuit 1 by the number in the name, not the first entity of the key (${e.hc_flow} / ${e.room_target})`);
+    const two = C._resolve({ preset: 'vaillant_ebus', hc_count: 2 }, hass()).fromPreset;
+    check(stub.hc_count === 2 && two.hc2_flow === 'sensor.vrc700_flow_temperature_hc2' && two.hc2_pump === 'binary_sensor.vrc700_pump_status_hc2'
+      && two.hc2_room_target === 'number.vrc700_day_temperature_z2',
+    `vaillant-ebus: circuit 2 and zone 2 by their numbers, two circuits proposed (${two.hc2_flow} / ${two.hc2_room_target} / ${stub.hc_count})`);
+    check(!e.dhw_top && !e.dhw_target && !e.eev && !r.presetErrors.includes('sensor.hmu_eev_steps_total') && r.presetErrors[0] === 'sensor.hmu_error',
+      `vaillant-ebus: no tank while its sensor is unknown, the EEV step counter is no valve position, the error sensor (${e.dhw_top} / ${e.eev} / ${r.presetErrors})`);
+    states['sensor.hmu_hot_water_temperature'].state = '48.2';
+    check(C._resolve({ preset: 'vaillant_ebus' }, hass()).entities.dhw_top === 'sensor.hmu_hot_water_temperature', 'vaillant-ebus: the tank appears once its sensor reads');
+    check(HFC_PRESETS.vaillant_ebus.mode_map.Heating === 'heating' && HFC_PRESETS.vaillant_ebus.mode_map.Standby === 'idle'
+      && HFC_PRESETS.vaillant_ebus.mode_map.DHW === 'dhw' && HFC_PRESETS.vaillant_ebus.error_ok.includes('none'), 'vaillant-ebus: the derived states and "none" as no error');
+  }
+  {
     // #547: aroTHERM plus VWL 55/6 with arotherm-genia-ebusd, rmalbrecht's entity ids (German names) while heating. Entities by
     // translation key (platform arotherm_genia_ebusd); ids that are not in the report follow the same naming.
     const states = {}; const registry = {};
@@ -5063,7 +5124,7 @@
     // Automatic drawing per preset, as listed under "Outdoor-unit style coverage" in docs/CONFIGURATION.md (#151). A new preset needs an entry here.
     const unitOf = { lambda: 'lambda', vicare: 'viessmann', open3e: 'viessmann', vaillant: 'vaillant', ebusd: 'vaillant', emsesp: 'bosch', bosch_buderus_heating: 'bosch',
       heishamon: 'panasonic', samsung: 'samsung', wolf: 'wolf', kronoterm: 'kronoterm', luxtronik: 'alpha_innotec', stiebel_isg: 'stiebel', espaltherma: 'generic', ehs_sentinel: 'samsung', airahome: 'generic', nibe: 'generic', thz: 'generic',
-      lg_thermav: 'generic', arotherm_ebusd: 'vaillant' };
+      lg_thermav: 'generic', arotherm_ebusd: 'vaillant', vaillant_ebus: 'vaillant' };
     const unitWrong = Object.keys(HFC_PRESETS).filter((p) => (HFC_PRESETS[p].unit_style || 'generic') !== unitOf[p]);
     check(!unitWrong.length, `every preset selects the outdoor-unit drawing the docs list (${unitWrong.join(', ') || 'all match'})`);
     check(Object.values(unitOf).every((s) => HFC_UNIT_STYLES.includes(s)), 'the expected drawings are valid unit_style values');

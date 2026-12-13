@@ -1,0 +1,52 @@
+{
+  "preset": "vaillant_ebus",
+  "reviewed": {
+    "date": "2026-12-13",
+    "version": "v1.18.3",
+    "note": "Built from vaillant-ebus 1.18.3: translation keys from backend/entity_name_keys.py (generated from the English register names, circuit and zone numbers as placeholders), register meta and units from backend/register_map_heat_pump.py and register_map_controller.py, the derived Energy Manager State from sensor.py and backend/models.py; checked against the mapping and the pitfalls of a flexoTHERM HMU00 with VRC 700 in #634."
+  },
+  "unmapped": {
+    "status": "No sub-state text beside the derived Energy Manager State.",
+    "source_volume": "No source flow rate register.",
+    "pv_boost": "No PV or SG Ready input.",
+    "hc_return": "The controller reports no return temperature per circuit.",
+    "hc_mode": "Status (HC n) has no documented state texts.",
+    "hc_volume": "No flow rate per circuit.",
+    "hc_curve_offset": "The heat curve is a setting (number), not an offset of the flow target.",
+    "hc_mixer": "Mixer Movement (HC n) read 0 in every sample of a month on a mixed circuit (#634); left out until it is seen to move.",
+    "program": "No holiday or party state as a sensor.",
+    "dhw_middle": "The tank has a top and a bottom sensor at most.",
+    "dhw_heater": "No heater rod in the tank.",
+    "buffer_top": "No buffer sensor of its own; buffer sensors of a VR 70 depend on the wiring.",
+    "buffer_middle": "No buffer sensor of its own.",
+    "buffer_bottom": "No buffer sensor of its own.",
+    "buffer_mode": "No buffer state.",
+    "buffer_heater": "No heater rod in a buffer.",
+    "solar_collector": "No solar collector temperature as a sensor of its own.",
+    "solar_pump": "No solar pump state.",
+    "aux_hours": "The backup heater counts hours for hot water only.",
+    "energy_total": "Electricity is counted per use (heating, hot water, cooling); the stat tiles read each.",
+    "heat_total": "No heat counter; the controller's Yield Total is the environmental yield only.",
+    "cond_temp": "No condensation temperature register.",
+    "superheat": "No superheat register.",
+    "cutout_high_pressure": "No cut-out counters.",
+    "cutout_low_pressure": "No cut-out counters.",
+    "cutout_temperature": "No cut-out counters.",
+    "circulation": "Circulation Pump (StatusCirPump) does not say which pump it is, the building circuit or the hot-water circulation."
+  },
+  "sources": [
+    {
+      "repo": "MarkBovee/vaillant-ebus",
+      "branch": "main",
+      "paths": [
+        "custom_components/vaillant_ebus/backend/entity_name_keys.py",
+        "custom_components/vaillant_ebus/backend/register_map_heat_pump.py",
+        "custom_components/vaillant_ebus/backend/register_map_controller.py",
+        "custom_components/vaillant_ebus/backend/models.py",
+        "custom_components/vaillant_ebus/sensor.py",
+        "custom_components/vaillant_ebus/binary_sensor.py",
+        "custom_components/vaillant_ebus/strings.json"
+      ]
+    }
+  ]
+}

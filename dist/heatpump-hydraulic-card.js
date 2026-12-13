@@ -1805,6 +1805,114 @@ const HFC_PRESETS = {
   // station (vwzio), climate controller (sensoCOMFORT / MiPro, bass3) and VR 70. Entities are found by translation_key, so
   // entity ids and the HA language do not matter. The controller reports one heating circuit and one zone. Sources:
   // sensor_descriptions.py, binary_sensor.py, number.py, select.py and const.py of the integration (#547).
+  // Vaillant heat pumps with the HACS integration vaillant-ebus (MarkBovee, domain vaillant_ebus), which talks to ebusd over TCP
+  // and creates its own entities (#634). Entities by translation key: the integration derives them from the English names of its
+  // registers, a circuit or zone number becomes a placeholder. Built from its source (1.18.3) and the mapping of a flexoTHERM
+  // with VRC 700 (cmarqu, #634).
+  vaillant_ebus: {
+    name: 'Vaillant flexoTHERM / aroTHERM (vaillant-ebus)',
+    unit_style: 'vaillant',
+    // Zone n of the controller belongs to circuit n: its room target goes to the numbered keys.
+    circuit_rooms: true,
+    // Optional parts (the tank, a second reading of one key) are chosen by their readings; the card resolves again every minute.
+    dynamic: true,
+    detect: (ctx) => (ctx.key('vaillant_ebus', 'sensor', 'energy_manager_state') || ctx.key('vaillant_ebus', 'binary_sensor', 'pump_state')
+      || ctx.key('vaillant_ebus', 'sensor', 'compressor_power') ? '' : undefined),
+    entities: (p, i, ctx) => {
+      const P = 'vaillant_ebus'; const reg = ctx.registry || {};
+      // Every entity of a translation key. The integration can give one name to two registers: `return_temperature` is
+      // Status01.temp_1 and RunDataReturnTemp, which reads about 1e-41 or unknown on some firmware (#634).
+      const all = (domain, tk) => {
+        const list = ctx.ids.filter((e) => e.startsWith(`${domain}.`) && reg[e]?.platform === P && reg[e]?.translation_key === tk
+          && (!ctx.device || reg[e]?.device_id === ctx.device));
+        return list.length ? list : [ctx.key(P, domain, tk)].filter(Boolean);
+      };
+      // A reading that can be a temperature: a number in range, not the denormal of an unread register.
+      const sane = (id, lo = -40, hi = 110) => { const v = parseFloat(ctx.state(id)); return Number.isFinite(v) && v >= lo && v <= hi && !(v !== 0 && Math.abs(v) < 1e-3); };
+      const temp = (tk) => { const list = all('sensor', tk); return list.find((id) => sane(id)) ?? list[0]; };
+      const s = (tk) => all('sensor', tk)[0]; const b = (tk) => all('binary_sensor', tk)[0];
+      // Circuits and zones share one key, `…_hc_n` and `…_z_n`; the number stands in the name, "(HC1)", "(Z1)".
+      const nth = (domain, tk, n) => {
+        const list = all(domain, tk);
+        if (list.length <= 1) return n === 1 ? list[0] : undefined;
+        return list.find((id) => +[...String(ctx.friendlyName(id) || '').matchAll(/\(\D*?(\d+)\)/g)].pop()?.[1] === n);
+      };
+      const one = i.hc === 1;
+      const power = s('compressor_power'); const yieldPower = s('thermal_output');
+      // A tank only where its sensor reads a temperature: without a tank the integration keeps the entities, unknown.
+      const tank = [s('dhw_storage_temp_top'), s('dhw_storage_temperature'), s('hot_water_temperature')].filter(Boolean).find((id) => sane(id));
+      // A brine or water unit reports its source; an air unit's air inlet reads nothing useful on a brine unit (#634).
+      const source = temp('source_temp_input');
+      return {
+        // Derived by the integration: Heating, DHW, Cooling, Standby, Defrost.
+        mode: s('energy_manager_state'),
+        // Status01.pumpstate: follows the compressor runs within about a minute on the flexoTHERM of #634.
+        compressor: b('pump_state'),
+        defrost: b('defrost_active'),
+        // CurrentConsumedPower (kW). CurrentYieldPower is the yield from the environment, as on the HMU in the ebusd preset
+        // (#338): heat is yield plus electricity, and only with both.
+        power,
+        heat: power && yieldPower ? { sum: [yieldPower, power] } : undefined,
+        flow: temp('flow_temperature'),
+        return: temp('return_temperature'),
+        volume: s('building_circuit_flow'),
+        source_in: source || temp('air_inlet_temperature'),
+        source_out: temp('source_temp_output'),
+        brine_pressure: s('source_pressure'),
+        outdoor: temp('outside_temperature'),
+        fan_speed: s('fan_1_speed'),
+        fan_speed_2: s('fan_2_speed'),
+        heater: b('backup_heater_active'),
+        dhw_top: tank,
+        dhw_bottom: tank ? temp('dhw_storage_temp_bottom') : undefined,
+        dhw_target: tank ? all('number', 'dhw_target_temperature')[0] : undefined,
+        dhw_mode: tank ? all('select', 'dhw_operation_mode')[0] : undefined,
+        hc_flow: nth('sensor', 'flow_temperature_hc_n', i.hc),
+        hc_setpoint: nth('sensor', 'flow_temperature_target_hc_n', i.hc),
+        hc_pump: nth('binary_sensor', 'pump_status_hc_n', i.hc),
+        room: one ? temp('room_temperature') : undefined,
+        room_target: nth('number', 'day_temperature_z_n', i.hc),
+        system_pressure: one ? s('water_pressure') : undefined,
+        hours: s('compressor_hours_total'),
+        starts_total: s('compressor_starts'),
+        compressor_speed: s('compressor_speed'),
+        // kWh from the controller; the yield from the environment.
+        env_energy: s('yield_total'),
+        evap_temp: temp('evaporation_temperature'),
+        suction_temp: temp('compressor_inlet_temperature'),
+        hot_gas: temp('compressor_outlet_temperature'),
+        liquid_temp: temp('condenser_liquid_outlet_temperature'),
+        high_pressure: s('high_pressure'),
+        low_pressure: s('low_pressure'),
+        // The valve position; EEV Steps (total) is a step counter (#634).
+        eev: s('eev_position'),
+        subcooling: s('subcooling_actual'),
+      };
+    },
+    // Electricity per use (Wh, the heating counter includes the backup heater); today, month … from the long-term statistics.
+    tiles: (p, i, ctx) => {
+      const s = (tk) => ctx.key('vaillant_ebus', 'sensor', tk);
+      return {
+        energy_heating: { today: s('heating_electricity_today'), total: s('heating_electricity_total') },
+        energy_dhw: { today: s('dhw_electricity_today'), total: s('dhw_electricity_total') },
+        energy_cooling: { today: s('cooling_electricity_today'), total: s('cooling_electricity_total') },
+        starts: { total: s('compressor_starts') }, hours: { total: s('compressor_hours_total') },
+      };
+    },
+    // The operating mode of the zone of this circuit, and the hot-water mode where a tank reports.
+    controls: (p, i, ctx) => {
+      const list = ctx.ids.filter((e) => e.startsWith('select.') && ctx.registry?.[e]?.platform === 'vaillant_ebus' && ctx.registry[e].translation_key === 'operation_mode_z_n');
+      const zone = list.length > 1 ? list.find((id) => +[...String(ctx.friendlyName(id) || '').matchAll(/\(\D*?(\d+)\)/g)].pop()?.[1] === i.hc) : list[0];
+      return [zone, ctx.key('vaillant_ebus', 'select', 'dhw_operation_mode')].filter(Boolean);
+    },
+    // The heat pump's current error reads none without one (F.710 as "710;-;-;-;-"); trouble_codes is a problem binary sensor.
+    errors: (p, i, ctx) => [ctx.key('vaillant_ebus', 'sensor', 'error'), ctx.key('vaillant_ebus', 'binary_sensor', 'trouble_codes')].filter(Boolean),
+    error_ok: ['none'],
+    mode_map: { Heating: 'heating', DHW: 'dhw', Cooling: 'cooling', Standby: 'idle', Defrost: 'defrost' },
+    // Source pressure and the source outlet belong to a brine or water unit; an air unit reports its air inlet only.
+    source_type: (e) => (e.brine_pressure || e.source_out ? 'brine' : 'air'),
+  },
+
   arotherm_ebusd: {
     name: 'Vaillant aroTHERM / Saunier Duval GeniaAir (arotherm-genia-ebusd)',
     unit_style: 'vaillant',
