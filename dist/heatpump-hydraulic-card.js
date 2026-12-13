@@ -10295,9 +10295,21 @@ class HeatpumpFlowCard extends HTMLElement {
   _gaugeSvg() {
     // Without a water line from the heat pump (condenser in the storage) the pressure stands at circuit 1.
     if (!this._e.system_pressure || this._parts?.condenser) return '';
-    return `<g class="tap pressure" id="pressure-system" data-entity="${this._esc(this._e.system_pressure)}">
-      <path class="gauge-stem" d="M308 376 V368"/><circle class="gauge" cx="308" cy="359" r="9"/><path class="gauge-hand" d="M308 359 L313 354"/>
-      <text class="pressure-label" id="t-system-pressure" x="322" y="364" text-anchor="start" data-fit="88"></text></g>`;
+    const P = this._parts || {};
+    const gauge = (x, stem, cy, label) => `<g class="tap pressure" id="pressure-system" data-entity="${this._esc(this._e.system_pressure)}">
+      <path class="gauge-stem" d="M${x} ${stem}"/><circle class="gauge" cx="${x}" cy="${cy}" r="9"/><path class="gauge-hand" d="M${x} ${cy} L${x + 5} ${cy - 5}"/>
+      <text class="pressure-label" id="t-system-pressure" ${label}></text></g>`;
+    // A hybrid generator column (#493) takes the stretch of the return beside the heat pump: the separator stands there, and the
+    // boiler's flow rises through it (#609). With a separator the gauge stands on the consumers' return before it, on the stretch
+    // along the bottom; with a parallel boiler on the common return right of the boiler's riser.
+    if (P.separator) return gauge(430, '491 V483', 474, 'x="444" y="479" text-anchor="start" data-fit="70"');
+    if (P.boilerParallel) {
+      // Between the riser and the flow down to the circuits at x 420 a value beside the dial does not fit the larger type of a
+      // narrow card: it stands above the dial, from just right of the riser.
+      const tee = this._hybridGeo().tee;
+      return gauge(tee + 22, '376 V368', 359, `x="${tee + 10}" y="343" text-anchor="start" data-fit="${414 - tee - 10}"`);
+    }
+    return gauge(308, '376 V368', 359, 'x="322" y="364" text-anchor="start" data-fit="88"');
   }
 
   // Solar thermal loop into the right side of the DHW tank. Drawn before the tank, so the tank covers the pipe ends; at the

@@ -91,7 +91,7 @@ function drawingCollisions(svg) {
     ['rect.tank', '.tank-temp, .tank-sub, .rod-val:not(.outside), .on-tank, .series-title, #cs-tank ~ #t-dhw-mode'],
     ['rect.boiler-box', '.boiler-value, .boiler.parallel text'],
     ['rect.fws', '#t-dhw-top'],
-    ['rect.radiator, rect.column-rib, circle.pump', null],
+    ['rect.radiator, rect.column-rib, circle.pump, rect.sep-box', null],
   ];
   for (const [selector, inside] of bodies) for (const el of svg.querySelectorAll(selector)) {
     if (!visible(el)) continue;
