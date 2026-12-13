@@ -1,0 +1,1 @@
+- New preset `vaillant_ebus` for the HACS integration vaillant-ebus (Vaillant heat pumps over ebusd TCP): operating state, flow and return, brine source, circuits and zones by number, heat from yield plus compressor power, refrigerant circuit and electricity per use (#634, mapping and field data by cmarqu).
