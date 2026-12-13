@@ -2148,6 +2148,80 @@ const HFC_PRESETS = {
     },
   },
 
+  // Daikin Altherma 4 over Modbus with the HACS integration ha_daikin_altherma4_modbus (joklee, #622). The translation keys
+  // are the register numbers (input_83, discrete_11, holding_10), the same in every language; entity ids follow the device
+  // name. Built from its source (v0.7.4, core/register_constants.py, translations/en.json) and the report of an Altherma 4
+  // with integrated tank (fwPunsher, #622).
+  daikin_altherma4: {
+    name: 'Daikin Altherma 4 (ha_daikin_altherma4_modbus)',
+    // The water pump of the indoor unit runs for heating and hot water.
+    primary_pump: true,
+    // The main zone is circuit 1, the additional zone circuit 2 (hc_count: 2); their flow is the unit's without a mixing kit.
+    auto_circuits: false,
+    circuit_rooms: true,
+    // Optional parts (the tank) are chosen by their readings; the card resolves again every minute.
+    dynamic: true,
+    detect: (ctx) => (ctx.key('ha_daikin_altherma4_modbus', 'sensor', 'input_83') || ctx.key('ha_daikin_altherma4_modbus', 'binary_sensor', 'discrete_11')
+      ? '' : undefined),
+    entities: (p, i, ctx) => {
+      const k = (domain, tk) => ctx.key('ha_daikin_altherma4_modbus', domain, tk);
+      const s = (tk) => k('sensor', tk); const b = (tk) => k('binary_sensor', tk);
+      const reads = (id) => { const v = parseFloat(ctx.state(id)); return Number.isFinite(v) && v > -40 && v < 110; };
+      const main = i.hc === 1; const add = i.hc === 2;
+      // A tank only where its sensor reads a temperature.
+      const tank = reads(s('input_43')) || reads(s('input_76'));
+      return {
+        // Unit operation mode: stop, tank_heat_up, space_heating, space_cooling, actuator. "Operation mode" (input_38) knows
+        // only none, heating and cooling and never shows hot water. During a defrost it stays on space_heating (#622).
+        mode: s('input_83'),
+        compressor: [b('discrete_11'), b('input_31')],
+        defrost: [b('discrete_17'), b('input_35')],
+        // "DHW running" (discrete input 19). The 3-way valve register (input_37) reports an external valve: on a unit with
+        // an integrated tank it does not move (#622).
+        valve: b('discrete_19'),
+        power: s('input_51'),
+        // The integration's heat from flow rate and spread.
+        heat: s('thermal_heat_output'),
+        // The water leaving the outdoor unit, as the installation of #622 maps it; else after the backup heater or the plate heat exchanger.
+        flow: [s('input_74'), s('input_41'), s('input_40')].find(reads) ?? s('input_74'),
+        return: s('input_42'),
+        volume: s('input_49'),
+        primary_pump_state: [b('discrete_25'), b('input_30')],
+        outdoor: s('input_44'),
+        system_pressure: main ? s('input_79') : undefined,
+        // Backup heater relay 1 switches with every stage.
+        heater: b('discrete_2'),
+        liquid_temp: s('input_45'),
+        sg_ready: s('input_65'),
+        dhw_top: tank ? s('input_76') ?? s('input_43') : undefined,
+        dhw_middle: tank && s('input_76') ? s('input_43') : undefined,
+        dhw_bottom: tank ? s('input_77') : undefined,
+        dhw_target: tank ? k('number', 'holding_10') : undefined,
+        dhw_mode: tank ? k('select', 'holding_80') : undefined,
+        dhw_once: tank ? k('switch', 'holding_15') : undefined,
+        dhw_heater: tank ? [b('discrete_8'), b('input_32')] : undefined,
+        // The leaving water target the unit works to (weather-dependent or fixed); the setpoint number is unavailable in
+        // weather-dependent mode (#622).
+        hc_setpoint: main ? s('input_80') : add ? s('input_81') : undefined,
+        hc_curve_offset: main ? k('number', 'holding_54') : add ? k('number', 'holding_66') : undefined,
+        room: main ? s('input_50') : add ? s('input_78') : undefined,
+        // The mixing kit of the main zone, where one is installed (its registers read nothing without it).
+        hc_flow: main && reads(s('input_72')) ? s('input_72') : undefined,
+        hc_mixer: main && reads(s('input_72')) ? s('input_71') : undefined,
+        program: [b('discrete_13'), b('input_64')],
+      };
+    },
+    // Unit abnormality: no_error, fault, warning; the code and sub code stand in the detail of the chip.
+    errors: (p, i, ctx) => [ctx.key('ha_daikin_altherma4_modbus', 'sensor', 'input_21'), ctx.key('ha_daikin_altherma4_modbus', 'binary_sensor', 'discrete_24')].filter(Boolean),
+    error_ok: ['no_error'],
+    program_map: { on: 'holiday', off: 'none' },
+    mode_map: { stop: 'idle', tank_heat_up: 'dhw', space_heating: 'heating', space_cooling: 'cooling' },
+    // Demand response mode (input 65), the state of the SG Ready / utility input.
+    sg_ready_map: { free: 'normal', forced_off: 'blocked', recommended_on: 'boost', forced_on: 'forced' },
+    controls: (p, i, ctx) => [ctx.key('ha_daikin_altherma4_modbus', 'select', 'holding_3'), ctx.key('ha_daikin_altherma4_modbus', 'select', 'holding_80'),
+      ctx.key('ha_daikin_altherma4_modbus', 'switch', 'holding_15'), ctx.key('ha_daikin_altherma4_modbus', 'select', 'holding_9')].filter(Boolean),
+  },
+
   // NIBE F series (F370/F470/F730/F750 exhaust air, F1145/F1155/F1245/F1255 brine) through the core integration "NIBE Heat Pump"
   // (domain nibe_heatpump, local Modbus or NIBE gateway, #253). The integration sets each entity id from the coil name of the nibe
   // library (`bt1-outdoor-temperature-40004` → sensor.bt1_outdoor_temperature_40004): English in every language, the register at

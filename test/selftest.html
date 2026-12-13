@@ -1667,6 +1667,74 @@
     check(!detects('airahome', { 'sensor.x_active_state': 'heating' }, { 'sensor.x_active_state': { platform: 'other', translation_key: 'active_state' } }), 'Aira: an active state of another platform is not Aira');
   }
   {
+    // #622: Daikin Altherma 4 with integrated tank through ha_daikin_altherma4_modbus (fwPunsher's entity ids while heating).
+    // Translation keys are the register numbers.
+    const states = {}; const registry = {};
+    const add = (id, tk, state, unit) => {
+      states[id] = { entity_id: id, state, attributes: unit ? { unit_of_measurement: unit } : {} };
+      registry[id] = { platform: 'ha_daikin_altherma4_modbus', translation_key: tk };
+    };
+    const ir = 'hwr_daikin_altherma_4_input_register'; const di = 'hwr_daikin_altherma_4_discrete_input'; const hr = 'hwr_daikin_altherma_4_holding_register';
+    add(`sensor.${ir}_operation_mode`, 'input_38', 'heating');
+    add(`sensor.${ir}_unit_operation_mode`, 'input_83', 'space_heating');
+    add(`sensor.${ir}_3_way_valve`, 'input_37', 'space_heating');
+    add(`binary_sensor.${di}_compressor_running`, 'discrete_11', 'on');
+    add(`binary_sensor.${di}_defrost`, 'discrete_17', 'off');
+    add(`binary_sensor.${di}_dhw_running`, 'discrete_19', 'off');
+    add(`binary_sensor.${di}_circulation_pump_running`, 'discrete_25', 'on');
+    add(`binary_sensor.${di}_backup_heater_relay_1`, 'discrete_2', 'off');
+    add(`binary_sensor.${di}_booster_heater`, 'discrete_8', 'off');
+    add(`binary_sensor.${di}_holiday_mode_active`, 'discrete_13', 'off');
+    add(`binary_sensor.${di}_emergency_active`, 'discrete_24', 'off');
+    add(`sensor.${ir}_heat_pump_power_consumption`, 'input_51', '315', 'W');
+    add('sensor.hwr_daikin_altherma_4_enhanced_thermal_heat_output', 'thermal_heat_output', '1912', 'W');
+    add('sensor.hwr_daikin_altherma_4_enhanced_coefficient_of_performance', 'cop', '7.2', 'CoP');
+    add(`sensor.${ir}_leaving_water_temperature_pre_phe_outdoor`, 'input_74', '26.8', '°C');
+    add(`sensor.${ir}_leaving_water_temperature_phe_plate_heat_exchanger`, 'input_40', '26.5', '°C');
+    add(`sensor.${ir}_return_water_temperature`, 'input_42', '23.82', '°C');
+    add(`sensor.${ir}_flow_rate`, 'input_49', '9.8', 'L/min');
+    add(`sensor.${ir}_water_pressure`, 'input_79', '1.3', 'bar');
+    add(`sensor.${ir}_outside_air_temperature`, 'input_44', '9.7', '°C');
+    add(`sensor.${ir}_liquid_refrigerant_temperature`, 'input_45', '23.5', '°C');
+    add(`sensor.${ir}_domestic_hot_water_upper_temperature`, 'input_76', '46.2', '°C');
+    add(`sensor.${ir}_domestic_hot_water_temperature`, 'input_43', '45.5', '°C');
+    add(`sensor.${ir}_domestic_hot_water_lower_temperature`, 'input_77', '45.0', '°C');
+    add(`sensor.${ir}_space_heating_cooling_target_for_main_zone`, 'input_80', '27.0', '°C');
+    add(`sensor.${ir}_mixing_leaving_water_temperature_in_mixing_kit`, 'input_72', 'unavailable', '°C');
+    add(`sensor.${ir}_unit_abnormality`, 'input_21', 'no_error');
+    add(`sensor.${ir}_demand_response_mode`, 'input_65', 'free');
+    add(`number.${hr}_dhw_reheat_setpoint`, 'holding_10', '40.0', '°C');
+    add(`number.${hr}_leaving_water_main_heating_setpoint`, 'holding_1', 'unavailable', '°C');
+    add(`number.${hr}_weather_dependent_mode_main_lwt_heating_setpoint_offset`, 'holding_54', '0.0', '°C');
+    add(`select.${hr}_dhw_mode_setting`, 'holding_80', 'schedule_and_reheat');
+    add(`select.${hr}_operation_mode`, 'holding_3', 'heating');
+    add(`switch.${hr}_dhw_single_heat_up_on_off_manual`, 'holding_15', 'off');
+    const hass = () => hassOf({ ...states }, registry);
+    check(C.getStubConfig(hass()).preset === 'daikin_altherma4', `Daikin Altherma 4 (ha_daikin_altherma4_modbus) is detected (${JSON.stringify(C.getStubConfig(hass()))})`);
+    const r = C._resolve({ preset: 'daikin_altherma4' }, hass()); const e = r.entities;
+    check(r.ready && e.mode === `sensor.${ir}_unit_operation_mode` && e.compressor === `binary_sensor.${di}_compressor_running`
+      && e.defrost === `binary_sensor.${di}_defrost` && e.valve === `binary_sensor.${di}_dhw_running`,
+    `Daikin: unit operation mode (not the heating/cooling operation mode), compressor, defrost, DHW running as the valve, not the external 3-way valve (${e.mode} / ${e.valve})`);
+    check(e.flow === `sensor.${ir}_leaving_water_temperature_pre_phe_outdoor` && e.return === `sensor.${ir}_return_water_temperature`
+      && e.volume === `sensor.${ir}_flow_rate` && e.power === `sensor.${ir}_heat_pump_power_consumption` && e.heat === 'sensor.hwr_daikin_altherma_4_enhanced_thermal_heat_output'
+      && e.primary_pump_state === `binary_sensor.${di}_circulation_pump_running` && e.system_pressure === `sensor.${ir}_water_pressure`,
+    `Daikin: flow, return, flow rate, power, the integration's heat, water pump and pressure as in the report of #622 (${e.flow} / ${e.heat})`);
+    check(e.dhw_top === `sensor.${ir}_domestic_hot_water_upper_temperature` && e.dhw_middle === `sensor.${ir}_domestic_hot_water_temperature`
+      && e.dhw_bottom === `sensor.${ir}_domestic_hot_water_lower_temperature` && e.dhw_target === `number.${hr}_dhw_reheat_setpoint`
+      && e.dhw_mode === `select.${hr}_dhw_mode_setting` && e.dhw_once === `switch.${hr}_dhw_single_heat_up_on_off_manual`,
+    `Daikin: tank top, middle and bottom, reheat target, mode and single heat-up (${e.dhw_top} / ${e.dhw_target})`);
+    check(e.hc_setpoint === `sensor.${ir}_space_heating_cooling_target_for_main_zone` && e.hc_curve_offset === `number.${hr}_weather_dependent_mode_main_lwt_heating_setpoint_offset`
+      && !e.hc_flow && !e.hc_mixer && !Object.values(e).flat().includes('sensor.hwr_daikin_altherma_4_enhanced_coefficient_of_performance'),
+    `Daikin: the live zone target, not the setpoint number that is unavailable in weather-dependent mode; no mixing kit without its readings; the momentary COP is not a day COP (${e.hc_setpoint})`);
+    check(r.presetErrors[0] === `sensor.${ir}_unit_abnormality` && HFC_PRESETS.daikin_altherma4.error_ok.includes('no_error')
+      && HFC_PRESETS.daikin_altherma4.mode_map.tank_heat_up === 'dhw' && HFC_PRESETS.daikin_altherma4.mode_map.stop === 'idle'
+      && HFC_PRESETS.daikin_altherma4.sg_ready_map.forced_off === 'blocked',
+    `Daikin: unit abnormality as error, the operation mode texts, demand response as SG Ready (${r.presetErrors})`);
+    delete states[`sensor.${ir}_domestic_hot_water_upper_temperature`]; states[`sensor.${ir}_domestic_hot_water_temperature`].state = 'unavailable';
+    const noTank = C._resolve({ preset: 'daikin_altherma4' }, hass()).entities;
+    check(!noTank.dhw_top && !noTank.dhw_target && !noTank.dhw_once, 'Daikin: no tank while its sensors read nothing');
+  }
+  {
     // #525: LG Therma V R290 (HM071HF) with ha-lg-thermav-modbus while heating. Fixed English entity names without translation keys:
     // the ids are the device slug plus the name, as in the integration's README and wobeco's report (defrost, water_pump, water_pressure).
     const lgStates = (p) => {
@@ -5038,7 +5106,7 @@
     // Automatic drawing per preset, as listed under "Outdoor-unit style coverage" in docs/CONFIGURATION.md (#151). A new preset needs an entry here.
     const unitOf = { lambda: 'lambda', vicare: 'viessmann', open3e: 'viessmann', vaillant: 'vaillant', ebusd: 'vaillant', emsesp: 'bosch', bosch_buderus_heating: 'bosch',
       heishamon: 'panasonic', samsung: 'samsung', wolf: 'wolf', kronoterm: 'kronoterm', luxtronik: 'alpha_innotec', stiebel_isg: 'stiebel', espaltherma: 'generic', ehs_sentinel: 'samsung', airahome: 'generic', nibe: 'generic', thz: 'generic',
-      lg_thermav: 'generic', arotherm_ebusd: 'vaillant' };
+      lg_thermav: 'generic', arotherm_ebusd: 'vaillant', daikin_altherma4: 'generic' };
     const unitWrong = Object.keys(HFC_PRESETS).filter((p) => (HFC_PRESETS[p].unit_style || 'generic') !== unitOf[p]);
     check(!unitWrong.length, `every preset selects the outdoor-unit drawing the docs list (${unitWrong.join(', ') || 'all match'})`);
     check(Object.values(unitOf).every((s) => HFC_UNIT_STYLES.includes(s)), 'the expected drawings are valid unit_style values');
@@ -6734,7 +6802,7 @@
     card = await mountSetup('Kronoterm ADAPT');
     check(!!q(card, 'circle.pump[cx="720"]'), 'Kronoterm: the loop pump stays in the circuit next to the primary pump');
     card.remove();
-    check(Object.entries(HFC_PRESETS).filter(([, p]) => p.primary_pump).map(([k]) => k).sort().join() === 'airahome,ehs_sentinel,espaltherma,heishamon,kronoterm,lg_thermav,nibe,samsung', 'presets with a primary pump: Aira, EHS Sentinel, ESPAltherma, HeishaMon, Kronoterm, LG Therma V, NIBE, Samsung');
+    check(Object.entries(HFC_PRESETS).filter(([, p]) => p.primary_pump).map(([k]) => k).sort().join() === 'airahome,daikin_altherma4,ehs_sentinel,espaltherma,heishamon,kronoterm,lg_thermav,nibe,samsung', 'presets with a primary pump: Aira, Daikin Altherma 4, EHS Sentinel, ESPAltherma, HeishaMon, Kronoterm, LG Therma V, NIBE, Samsung');
   }
 
   // 18p. hot-water standby loss (#32): cool-down in K/h only in verified standby windows, charging and draw-off excluded
