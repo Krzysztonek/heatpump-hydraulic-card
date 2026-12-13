@@ -1,10 +1,9 @@
 {
   "preset": "vaillant",
   "reviewed": {
-    "date": "2026-12-08",
-    "at": "2026-12-08T10:37:19Z",
-    "version": "v0.9.21",
-    "note": "v0.9.21: typed DeviceInfo, setup recovery after a quota block, native_* temperature API (HA 2026.11); entity ids, translation keys and states unchanged (#595)."
+    "date": "2026-12-13",
+    "at": "2026-12-13T08:40:56Z",
+    "version": "v0.9.24"
   },
   "unmapped": {
     "heat": "The myPyllant API reports generated heat only as energy counters, no live heat output.",

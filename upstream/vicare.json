@@ -1,10 +1,9 @@
 {
   "preset": "vicare",
   "reviewed": {
-    "date": "2026-12-08",
-    "at": "2026-12-08T10:37:19Z",
-    "version": null,
-    "note": "Core 3865084 uses the action field enums in climate.py and water_heater.py (service schemas); entity ids, translation keys and states unchanged (#596). The internal pump sensors of core 47f6ca9 (#544) remain candidates for the pumps."
+    "date": "2026-12-13",
+    "at": "2026-12-13T08:40:56Z",
+    "version": null
   },
   "unmapped": {
     "hc_return": "ViCare has no return temperature per heating circuit; return_temperature belongs to the heat generator.",
