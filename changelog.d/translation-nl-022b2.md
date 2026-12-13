@@ -1,0 +1,1 @@
+- Dutch complete for 0.22.0-beta.2: the hydraulic separator, the parallel boiler with its bivalence points, the heat pump's cut-off temperature, further room temperatures and the run comparison over days, by sebastiaan001.
