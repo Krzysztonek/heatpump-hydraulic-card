@@ -1,10 +1,9 @@
 {
   "preset": "nibe",
   "reviewed": {
-    "date": "2026-12-02",
-    "at": "2026-12-02T11:33:50Z",
-    "version": "2.26.0",
-    "note": "yozik04/nibe merged the register files of models with shared registers (1a7da53, #362 there): f730 and f750 into f730_f750.json, f1145_f1245 into f1145_f1245_f1345_f1355.json; watched paths updated. f370_f372_f470.json is unchanged (#542)."
+    "date": "2026-12-13",
+    "at": "2026-12-13T08:40:58Z",
+    "version": "2.27.0"
   },
   "unmapped": {
     "power": "The F series reports no electrical power of the compressor; only the electric addition has a power coil (mapped as heater).",

@@ -1,10 +1,9 @@
 {
   "preset": "stiebel_isg",
   "reviewed": {
-    "date": "2026-12-08",
-    "at": "2026-12-08T10:37:21Z",
-    "version": "2026.11",
-    "note": "pystiebeleltron 0.11.0: compressor_speed keeps its key (whole Hz from the library); new temperatures of heating circuits 4 and 5 (WPE module), not mapped by the preset (#593). The preset keeps the binary sensor error_status as its error entity (#474)."
+    "date": "2026-12-13",
+    "at": "2026-12-13T08:40:57Z",
+    "version": "2026.12"
   },
   "unmapped": {
     "heat": "The ISG reports produced heat only as daily and total counters, no live heat output; the card estimates it from flow rate and spread.",

@@ -1805,6 +1805,114 @@ const HFC_PRESETS = {
   // station (vwzio), climate controller (sensoCOMFORT / MiPro, bass3) and VR 70. Entities are found by translation_key, so
   // entity ids and the HA language do not matter. The controller reports one heating circuit and one zone. Sources:
   // sensor_descriptions.py, binary_sensor.py, number.py, select.py and const.py of the integration (#547).
+  // Vaillant heat pumps with the HACS integration vaillant-ebus (MarkBovee, domain vaillant_ebus), which talks to ebusd over TCP
+  // and creates its own entities (#634). Entities by translation key: the integration derives them from the English names of its
+  // registers, a circuit or zone number becomes a placeholder. Built from its source (1.18.3) and the mapping of a flexoTHERM
+  // with VRC 700 (cmarqu, #634).
+  vaillant_ebus: {
+    name: 'Vaillant flexoTHERM / aroTHERM (vaillant-ebus)',
+    unit_style: 'vaillant',
+    // Zone n of the controller belongs to circuit n: its room target goes to the numbered keys.
+    circuit_rooms: true,
+    // Optional parts (the tank, a second reading of one key) are chosen by their readings; the card resolves again every minute.
+    dynamic: true,
+    detect: (ctx) => (ctx.key('vaillant_ebus', 'sensor', 'energy_manager_state') || ctx.key('vaillant_ebus', 'binary_sensor', 'pump_state')
+      || ctx.key('vaillant_ebus', 'sensor', 'compressor_power') ? '' : undefined),
+    entities: (p, i, ctx) => {
+      const P = 'vaillant_ebus'; const reg = ctx.registry || {};
+      // Every entity of a translation key. The integration can give one name to two registers: `return_temperature` is
+      // Status01.temp_1 and RunDataReturnTemp, which reads about 1e-41 or unknown on some firmware (#634).
+      const all = (domain, tk) => {
+        const list = ctx.ids.filter((e) => e.startsWith(`${domain}.`) && reg[e]?.platform === P && reg[e]?.translation_key === tk
+          && (!ctx.device || reg[e]?.device_id === ctx.device));
+        return list.length ? list : [ctx.key(P, domain, tk)].filter(Boolean);
+      };
+      // A reading that can be a temperature: a number in range, not the denormal of an unread register.
+      const sane = (id, lo = -40, hi = 110) => { const v = parseFloat(ctx.state(id)); return Number.isFinite(v) && v >= lo && v <= hi && !(v !== 0 && Math.abs(v) < 1e-3); };
+      const temp = (tk) => { const list = all('sensor', tk); return list.find((id) => sane(id)) ?? list[0]; };
+      const s = (tk) => all('sensor', tk)[0]; const b = (tk) => all('binary_sensor', tk)[0];
+      // Circuits and zones share one key, `…_hc_n` and `…_z_n`; the number stands in the name, "(HC1)", "(Z1)".
+      const nth = (domain, tk, n) => {
+        const list = all(domain, tk);
+        if (list.length <= 1) return n === 1 ? list[0] : undefined;
+        return list.find((id) => +[...String(ctx.friendlyName(id) || '').matchAll(/\(\D*?(\d+)\)/g)].pop()?.[1] === n);
+      };
+      const one = i.hc === 1;
+      const power = s('compressor_power'); const yieldPower = s('thermal_output');
+      // A tank only where its sensor reads a temperature: without a tank the integration keeps the entities, unknown.
+      const tank = [s('dhw_storage_temp_top'), s('dhw_storage_temperature'), s('hot_water_temperature')].filter(Boolean).find((id) => sane(id));
+      // A brine or water unit reports its source; an air unit's air inlet reads nothing useful on a brine unit (#634).
+      const source = temp('source_temp_input');
+      return {
+        // Derived by the integration: Heating, DHW, Cooling, Standby, Defrost.
+        mode: s('energy_manager_state'),
+        // Status01.pumpstate: follows the compressor runs within about a minute on the flexoTHERM of #634.
+        compressor: b('pump_state'),
+        defrost: b('defrost_active'),
+        // CurrentConsumedPower (kW). CurrentYieldPower is the yield from the environment, as on the HMU in the ebusd preset
+        // (#338): heat is yield plus electricity, and only with both.
+        power,
+        heat: power && yieldPower ? { sum: [yieldPower, power] } : undefined,
+        flow: temp('flow_temperature'),
+        return: temp('return_temperature'),
+        volume: s('building_circuit_flow'),
+        source_in: source || temp('air_inlet_temperature'),
+        source_out: temp('source_temp_output'),
+        brine_pressure: s('source_pressure'),
+        outdoor: temp('outside_temperature'),
+        fan_speed: s('fan_1_speed'),
+        fan_speed_2: s('fan_2_speed'),
+        heater: b('backup_heater_active'),
+        dhw_top: tank,
+        dhw_bottom: tank ? temp('dhw_storage_temp_bottom') : undefined,
+        dhw_target: tank ? all('number', 'dhw_target_temperature')[0] : undefined,
+        dhw_mode: tank ? all('select', 'dhw_operation_mode')[0] : undefined,
+        hc_flow: nth('sensor', 'flow_temperature_hc_n', i.hc),
+        hc_setpoint: nth('sensor', 'flow_temperature_target_hc_n', i.hc),
+        hc_pump: nth('binary_sensor', 'pump_status_hc_n', i.hc),
+        room: one ? temp('room_temperature') : undefined,
+        room_target: nth('number', 'day_temperature_z_n', i.hc),
+        system_pressure: one ? s('water_pressure') : undefined,
+        hours: s('compressor_hours_total'),
+        starts_total: s('compressor_starts'),
+        compressor_speed: s('compressor_speed'),
+        // kWh from the controller; the yield from the environment.
+        env_energy: s('yield_total'),
+        evap_temp: temp('evaporation_temperature'),
+        suction_temp: temp('compressor_inlet_temperature'),
+        hot_gas: temp('compressor_outlet_temperature'),
+        liquid_temp: temp('condenser_liquid_outlet_temperature'),
+        high_pressure: s('high_pressure'),
+        low_pressure: s('low_pressure'),
+        // The valve position; EEV Steps (total) is a step counter (#634).
+        eev: s('eev_position'),
+        subcooling: s('subcooling_actual'),
+      };
+    },
+    // Electricity per use (Wh, the heating counter includes the backup heater); today, month … from the long-term statistics.
+    tiles: (p, i, ctx) => {
+      const s = (tk) => ctx.key('vaillant_ebus', 'sensor', tk);
+      return {
+        energy_heating: { today: s('heating_electricity_today'), total: s('heating_electricity_total') },
+        energy_dhw: { today: s('dhw_electricity_today'), total: s('dhw_electricity_total') },
+        energy_cooling: { today: s('cooling_electricity_today'), total: s('cooling_electricity_total') },
+        starts: { total: s('compressor_starts') }, hours: { total: s('compressor_hours_total') },
+      };
+    },
+    // The operating mode of the zone of this circuit, and the hot-water mode where a tank reports.
+    controls: (p, i, ctx) => {
+      const list = ctx.ids.filter((e) => e.startsWith('select.') && ctx.registry?.[e]?.platform === 'vaillant_ebus' && ctx.registry[e].translation_key === 'operation_mode_z_n');
+      const zone = list.length > 1 ? list.find((id) => +[...String(ctx.friendlyName(id) || '').matchAll(/\(\D*?(\d+)\)/g)].pop()?.[1] === i.hc) : list[0];
+      return [zone, ctx.key('vaillant_ebus', 'select', 'dhw_operation_mode')].filter(Boolean);
+    },
+    // The heat pump's current error reads none without one (F.710 as "710;-;-;-;-"); trouble_codes is a problem binary sensor.
+    errors: (p, i, ctx) => [ctx.key('vaillant_ebus', 'sensor', 'error'), ctx.key('vaillant_ebus', 'binary_sensor', 'trouble_codes')].filter(Boolean),
+    error_ok: ['none'],
+    mode_map: { Heating: 'heating', DHW: 'dhw', Cooling: 'cooling', Standby: 'idle', Defrost: 'defrost' },
+    // Source pressure and the source outlet belong to a brine or water unit; an air unit reports its air inlet only.
+    source_type: (e) => (e.brine_pressure || e.source_out ? 'brine' : 'air'),
+  },
+
   arotherm_ebusd: {
     name: 'Vaillant aroTHERM / Saunier Duval GeniaAir (arotherm-genia-ebusd)',
     unit_style: 'vaillant',
@@ -1844,6 +1952,9 @@ const HFC_PRESETS = {
         dhw_target: [ctx.key('arotherm_genia_ebusd', 'number', 'hwc_temp_desired'), ctx.key('arotherm_genia_ebusd', 'water_heater', 'dhw_water_heater')]
           .filter(Boolean),
         dhw_mode: ctx.key('arotherm_genia_ebusd', 'select', 'hwc_op_mode'),
+        // One-time charge and away mode, the switches of the integration (#547, R91g).
+        dhw_once: ctx.key('arotherm_genia_ebusd', 'switch', 'dhw_boost_switch'),
+        program: ctx.key('arotherm_genia_ebusd', 'switch', 'holiday_mode_switch'),
         circulation: ctx.key('arotherm_genia_ebusd', 'calendar', 'circulation_schedule_calendar'),
         hc_flow: one ? s('hc1_flow_temp') : undefined,
         hc_setpoint: one ? s('hc1_actual_flow_temp_desired') : undefined,
@@ -1868,6 +1979,7 @@ const HFC_PRESETS = {
         cond_temp: s('condensation_temp'),
         suction_temp: s('compressor_inlet_temp'),
         hot_gas: s('compressor_outlet_temp'),
+        liquid_temp: s('condensate_temp'),
         high_pressure: s('refrigerant_high_pressure'),
         eev: s('eev_position_abs'),
         superheat: s('superheat'),
@@ -1880,14 +1992,20 @@ const HFC_PRESETS = {
       return {
         energy: t('calculated_system_total_energy'), energy_heating: t('calculated_heating_total_energy'),
         energy_dhw: t('calculated_dhw_total_energy'),
+        energy_cooling: t('energy_electric_cool'), energy_aux: t('vwzio_heater_energy'),
         heat_heating: t('energy_thermal_hc'), heat_dhw: t('energy_thermal_hwc'), heat_cooling: t('energy_thermal_cool'),
-        cop_heating: t('calculated_hc_cop'), cop_dhw: t('calculated_hwc_cop'),
+        cop_heating: t('calculated_hc_cop'), cop_dhw: t('calculated_hwc_cop'), cop_cooling: t('calculated_cool_eer'),
         starts: t('stats_compressor_starts'), hours: t('stats_compressor_hours'),
+        hours_heating: t('stats_compressor_hc_hours'), hours_dhw: t('stats_compressor_hwc_hours'),
+        cycles_heating: t('stats_compressor_hc_starts'), cycles_dhw: t('stats_compressor_hwc_starts'), cycles_cooling: t('stats_compressor_cool_starts'),
+        // Off by default in the integration; only with solar thermal.
+        solar_thermal: t('solar_yield_total'),
       };
     },
     // Each unit's current error reads OK without one; active_fault is the integration's problem sensor.
     errors: (p, i, ctx) => [
-      ...['hmu_current_error', 'vwzio_current_error', 'controller_current_error', 'vr70_current_error'].map((tk) => ctx.key('arotherm_genia_ebusd', 'sensor', tk)),
+      // vr71_current_error: the VR 71 / FM5 mixer module, from the integration's v1.5.0.
+      ...['hmu_current_error', 'vwzio_current_error', 'controller_current_error', 'vr70_current_error', 'vr71_current_error'].map((tk) => ctx.key('arotherm_genia_ebusd', 'sensor', tk)),
       ctx.key('arotherm_genia_ebusd', 'binary_sensor', 'active_fault'),
     ].filter(Boolean),
     error_ok: ['ok'],
@@ -1906,6 +2024,10 @@ const HFC_PRESETS = {
       cool_prerun: 'cooling', cool_compressor_active: 'cooling', cool_overrun: 'cooling', cool_compressor_shutdown: 'cooling',
       cool_compressor_blocked: 'blocked',
     },
+    program_map: { on: 'holiday', off: 'none' },
+    // Operating mode of zone 1, hot-water mode and target, one-time charge and away mode (#547, R91g).
+    controls: (p, i, ctx) => [['select', 'z1_op_mode'], ['select', 'hwc_op_mode'], ['number', 'hwc_temp_desired'], ['switch', 'dhw_boost_switch'],
+      ['switch', 'holiday_mode_switch']].map(([d, tk]) => ctx.key('arotherm_genia_ebusd', d, tk)).filter(Boolean),
     // SecondaryCircuitStatus of the hydraulic station: the two contacts "PV" (boost) and "EVU" (lock); the lock wins.
     sg_ready_map: { normal: 'normal', pv_boost: 'boost', evu_lock: 'blocked', evu_lock_pv_boost: 'blocked' },
   },
@@ -2470,7 +2592,7 @@ const HFC_I18N = {
       suction_temp: 'Nasávaný plyn', hot_gas: 'Horúci plyn', liquid_temp: 'Kvapalinové potrubie', low_pressure: 'Nízky tlak', high_pressure: 'Vysoký tlak',
       eev: 'Expanzný ventil', superheat: 'Prehriatie', subcooling: 'Podchladenie',
     },
-    boiler: 'Bojler', boiler_off: 'Bojler vypnutý', mixer: 'Zmiešavač', mixer_opening: 'zmiešavač sa otvára', mixer_closing: 'zmiešavač sa zatvára',
+    boiler: 'Bojler', boiler_off: 'Bojler vypnutý', separator: 'Anuloid', hp_off_below: 'vyp. < {t}', mixer: 'Zmiešavač', mixer_opening: 'zmiešavač sa otvára', mixer_closing: 'zmiešavač sa zatvára',
     source_flow: 'Zdroj', target: 'Cieľ', curve_offset: 'krivka', curve_shift: 'posun', return_short: 'RL', error: 'Chyba', circulation: 'Cirk.', circulation_from: 'od', circulation_until: 'do', valve_dhw: 'TÚV', solar: 'Solár',
     brine_pressure: 'Tlak nemrznúcej zmesi', hc_pressure: 'Tlak vykurovania', pressure_normal: 'normálny', pressure_warning: 'varovanie', pressure_critical: 'kritický',
     timeline_title: 'Posledných {h} hodín', timeline_gap: 'Žiadne dáta', timeline_aria: 'Prevádzkový režim za posledných {h} hodín. Šípkami vyberte obdobie.',
@@ -2502,7 +2624,7 @@ const HFC_I18N = {
     sec_months: 'COP za mesiac', month_col: 'Mesiac', months_none: 'Zatiaľ žiadne mesačné štatistiky',
     brine_min_prev: 'Najnižšia teplota soľanky minulú sezónu', run_compare: 'Porovnať',
     run_compare_aria: 'Porovnať s predchádzajúcimi cyklami vykurovania', run_duration: 'Trvanie', run_pause_before: 'Pauza pred',
-    run_cmp_none: 'V časovej osi nie je žiadny predchádzajúci úplný cyklus vykurovania', run_cmp_after: 'po {kind}',
+    run_cmp_none: 'V časovej osi nie je žiadny predchádzajúci úplný cyklus vykurovania', run_cmp_none_days: 'Žiadny predchádzajúci úplný cyklus vykurovania za posledných {d} dní', run_cmp_after: 'po {kind}',
     run_cmp_cascade: 'Cykly celej kaskády, nie jednotlivých kompresorov',
   },
   cs: {
@@ -2522,7 +2644,7 @@ const HFC_I18N = {
       suction_temp: 'Nasávaný plyn', hot_gas: 'Horký plyn', liquid_temp: 'Kapalinové potrubí', low_pressure: 'Nízký tlak', high_pressure: 'Vysoký tlak',
       eev: 'Expanzní ventil', superheat: 'Přehřátí', subcooling: 'Podchlazení',
     },
-    boiler: 'Bojler', boiler_off: 'Bojler vypnutý', mixer: 'Směšovač', mixer_opening: 'směšovač se otevírá', mixer_closing: 'směšovač se zavírá',
+    boiler: 'Bojler', boiler_off: 'Bojler vypnutý', separator: 'Anuloid', hp_off_below: 'vyp. < {t}', mixer: 'Směšovač', mixer_opening: 'směšovač se otevírá', mixer_closing: 'směšovač se zavírá',
     source_flow: 'Zdroj', target: 'Cíl', curve_offset: 'křivka', curve_shift: 'posun', return_short: 'RL', error: 'Chyba', circulation: 'Cirk.', circulation_from: 'od', circulation_until: 'do', valve_dhw: 'TUV', solar: 'Solár',
     brine_pressure: 'Tlak nemrznoucí směsi', hc_pressure: 'Tlak vytápění', pressure_normal: 'normální', pressure_warning: 'varování', pressure_critical: 'kritický',
     timeline_title: 'Posledních {h} hodin', timeline_gap: 'Žádná data', timeline_aria: 'Provozní režim za posledních {h} hodin. Šipkami vyberte období.',
@@ -2553,7 +2675,7 @@ const HFC_I18N = {
     exhaust_in: 'Odváděný vzduch', exhaust_out: 'Vyfukovaný vzduch', trend_up: 'o {p} % více než v předchozích {n} dnech', trend_down: 'o {p} % méně než v předchozích {n} dnech', trend_steady: 'přibližně stejně jako v předchozích {n} dnech', weather_up: 'o {p} % nad průměrem pro tuto venkovní teplotu', weather_down: 'o {p} % pod průměrem pro tuto venkovní teplotu', weather_steady: 'jako obvykle pro tuto venkovní teplotu', weather_unsure: 'nejisté: jiné venkovní teploty než v předchozích týdnech', system_pressure: 'Tlak v systému', rolling: { '7d': '7 dní', '30d': '30 dní' },
     sec_months: 'COP za měsíc', month_col: 'Měsíc', months_none: 'Zatím žádné měsíční statistiky',
     brine_min_prev: 'Nejnižší teplota solanky minulou sezónu', run_compare: 'Porovnat', run_compare_aria: 'Porovnat s předchozími cykly vytápění',
-    run_duration: 'Doba trvání', run_pause_before: 'Pauza před', run_cmp_none: 'V časové ose není žádný předchozí úplný cyklus vytápění',
+    run_duration: 'Doba trvání', run_pause_before: 'Pauza před', run_cmp_none: 'V časové ose není žádný předchozí úplný cyklus vytápění', run_cmp_none_days: 'Žádný předchozí úplný cyklus vytápění za posledních {d} dní',
     run_cmp_after: 'po {kind}', run_cmp_cascade: 'Cykly celé kaskády, nikoli jednotlivých kompresorů',
   },
   nl: {
@@ -2576,7 +2698,7 @@ const HFC_I18N = {
     source_flow: 'Bron', target: 'Doel', curve_offset: 'stooklijn', curve_shift: 'verschuiving', return_short: 'RL', error: 'Storing', circulation: 'Circ.', circulation_from: 'vanaf', circulation_until: 'tot', valve_dhw: 'WW', solar: 'Zon',
     brine_pressure: 'Brondruk', hc_pressure: 'Verwarmingsdruk', pressure_normal: 'normaal', pressure_warning: 'waarschuwing', pressure_critical: 'kritiek',
     timeline_title: 'Laatste {h} uur', timeline_gap: 'Geen gegevens', timeline_aria: 'Bedrijfsstand van de laatste {h} uur. Kies een periode met de pijltjestoetsen.',
-    run_series: 'run {n} sinds {t}', run_pause: 'pauze ervoor {d}', run_partial: 'begon vóór de tijdlijn', run_ongoing: 'loopt nog', run_phase: 'bedrijfsperiode, geen compressorgegevens', run_close: 'Sluiten', run_electricity: 'Elektriciteit', run_heat: 'Warmte', sec_units: 'Units', unit: 'Unit', units_running: '{n} van {m} units', unit_off: 'uit', unit_stale: 'warmte niet actueel', run_flow: 'Aanvoer', run_reached: 'bereikt', run_missed: '{d} K eronder', run_heater: 'Verwarmingselement', run_on: 'aan', run_off: 'uit', run_tank_top: 'Vat boven', run_tank_middle: 'Vat midden', run_tank_bottom: 'Vat onder', sec_months: 'COP per maand', month_col: 'Maand', months_none: 'Nog geen maandstatistiek', brine_min_prev: 'Laagste bron vorig seizoen', run_compare: 'Vergelijken', run_compare_aria: 'Vergelijken met eerdere verwarmingsruns', run_duration: 'Duur', run_pause_before: 'Pauze ervoor', run_cmp_none: 'Geen eerdere volledige verwarmingsrun in de tijdlijn', run_cmp_after: 'na {kind}', run_cmp_cascade: 'Runs van de hele cascade, niet van losse compressoren',
+    run_series: 'run {n} sinds {t}', run_pause: 'pauze ervoor {d}', run_partial: 'begon vóór de tijdlijn', run_ongoing: 'loopt nog', run_phase: 'bedrijfsperiode, geen compressorgegevens', run_close: 'Sluiten', run_electricity: 'Elektriciteit', run_heat: 'Warmte', sec_units: 'Units', unit: 'Unit', units_running: '{n} van {m} units', unit_off: 'uit', unit_stale: 'warmte niet actueel', run_flow: 'Aanvoer', run_reached: 'bereikt', run_missed: '{d} K eronder', run_heater: 'Verwarmingselement', run_on: 'aan', run_off: 'uit', run_tank_top: 'Vat boven', run_tank_middle: 'Vat midden', run_tank_bottom: 'Vat onder', sec_months: 'COP per maand', month_col: 'Maand', months_none: 'Nog geen maandstatistiek', brine_min_prev: 'Laagste bron vorig seizoen', run_compare: 'Vergelijken', run_compare_aria: 'Vergelijken met eerdere verwarmingsruns', run_duration: 'Duur', run_pause_before: 'Pauze ervoor', run_cmp_none: 'Geen eerdere volledige verwarmingsrun in de tijdlijn', run_cmp_none_days: 'Geen eerdere volledige verwarmingsrun in de afgelopen {d} dagen', run_cmp_after: 'na {kind}', run_cmp_cascade: 'Runs van de hele cascade, niet van losse compressoren',
     programs: { eco: 'Eco', night: 'Nacht', party: 'Party', holiday: 'Vakantie' },
     sg_ready: { normal: 'SG normaal', blocked: 'Netblokkering', boost: 'SG-verhoging', forced: 'SG gedwongen aan' },
     valve_heating: 'Verwarmen', valve_cooling: 'Koelen', bypass: 'Bypass', pv: 'PV', pv_boost: 'PV-overschot', battery: 'Accu', grid: 'Net',
@@ -2600,7 +2722,7 @@ const HFC_I18N = {
       idle: 'Stand-by', heating: 'Verwarmen', dhw: 'Warm water', cooling: 'Koelen', defrost: 'Ontdooien', blocked: 'Geblokkeerd',
       frost: 'Vorstbeveiliging', circulate: 'Circuleren', off: 'Uit', legionella: 'Legionella', trailing: 'Naloop',
     },
-    boiler: 'Ketel', boiler_off: 'Ketel uit', mixer: 'Mengklep', mixer_opening: 'opent', mixer_closing: 'sluit',
+    boiler: 'Ketel', boiler_off: 'Ketel uit', separator: 'Open verdeler', hp_off_below: 'uit < {t}', mixer: 'Mengklep', mixer_opening: 'opent', mixer_closing: 'sluit',
     rolling: { '7d': '7 dagen', '30d': '30 dagen' },
     trend_up: '{p} % meer dan in de {n} dagen ervoor', trend_down: '{p} % minder dan in de {n} dagen ervoor', trend_steady: 'ongeveer evenveel als in de {n} dagen ervoor',
     weather_up: '{p} % boven het gebruikelijke bij deze buitentemperatuur', weather_down: '{p} % onder het gebruikelijke bij deze buitentemperatuur', weather_steady: 'zoals gebruikelijk bij deze buitentemperatuur',
@@ -2609,7 +2731,7 @@ const HFC_I18N = {
   lt: {
     not_found: 'Šio šablono subjektų nerasta. Patikrinkite integraciją ir priešdėlį arba atidarykite kortelės redaktorių.',
     start: 'Nerasta palaikoma šilumos siurblio integracija. Atidarykite kortelės redaktorių ir pasirinkite šabloną arba susiekite subjektus.', start_link: 'Palaikomos integracijos',
-    title: 'Šilumos siurblys', heat_pump: 'Šilumos siurblys', boiler: 'Katilas', boiler_off: 'Katilas išj.', dhw: 'Karštas vanduo', buffer: 'Akumuliacinė talpa', series_tank: 'Nuosekli talpa', combined_tank: 'Kombinuota talpa', heating_zone: 'Šildymas', fresh_water_station: 'Šviežio vandens stotis', heating_circuit: 'Šildymo kontūras',
+    title: 'Šilumos siurblys', heat_pump: 'Šilumos siurblys', boiler: 'Katilas', boiler_off: 'Katilas išj.', separator: 'Atskirtuvas', hp_off_below: 'išj. < {t}', dhw: 'Karštas vanduo', buffer: 'Akumuliacinė talpa', series_tank: 'Nuosekli talpa', combined_tank: 'Kombinuota talpa', heating_zone: 'Šildymas', fresh_water_station: 'Šviežio vandens stotis', heating_circuit: 'Šildymo kontūras',
     house: 'Kambariai', room: 'Kambarys', room_target: 'Nustatyta temp.', humidity: 'Drėgmė', dew_point: 'Rasos taškas', dew_margin: 'Rasos taško atsarga', dew_warning: 'kondensato rizika', flow_short: 'Padavimas', comfort_below: 'žemiau nustatytos', comfort_on: 'pasiekta', comfort_above: 'aukščiau nustatytos', running: 'veikia', compressor_off: 'Kompresorius išj.', source_in: 'Oro įsiurbimas', outdoor: 'Lauke',
     energy_missing: 'Energijos skydelis: nėra galios jutiklio {sources}; vien energijos skaitikliai negali rodyti tiesioginio srauto.',
     brine_in: 'Sūrymas įėj.', brine_out: 'Sūrymas išėj.', well_in: 'Gręžinys įėj.', well_out: 'Gręžinys išėj.',
@@ -2653,7 +2775,7 @@ const HFC_I18N = {
     exhaust_in: 'Šalinamas oras', exhaust_out: 'Išpučiamas oras', system_pressure: 'Sistemos slėgis', trend_up: '{p} % daugiau nei prieš tai buvusias {n} d.', trend_down: '{p} % mažiau nei prieš tai buvusias {n} d.', trend_steady: 'panašiai kaip ir prieš tai buvusias {n} d.', weather_up: '{p} % daugiau nei įprasta esant šiai lauko temp.', weather_down: '{p} % mažiau nei įprasta esant šiai lauko temp.', weather_steady: 'įprastai esant šiai lauko temperatūrai', weather_unsure: 'neaišku: kita lauko temp. nei ankstesnėmis savaitėmis', rolling: { '7d': '7 dienos', '30d': '30 dienų' },
     sec_months: 'COP per mėnesį', month_col: 'Mėnuo', months_none: 'Mėnesio statistikos dar nėra',
     brine_min_prev: 'Žemiausia sūrymo temp. praėjusį sezoną', run_compare: 'Palyginti', run_compare_aria: 'Palyginti su ankstesniais šildymo ciklais',
-    run_duration: 'Trukmė', run_pause_before: 'Pauzė prieš tai', run_cmp_none: 'Laiko juostoje nėra ankstesnio užbaigto šildymo ciklo',
+    run_duration: 'Trukmė', run_pause_before: 'Pauzė prieš tai', run_cmp_none: 'Laiko juostoje nėra ankstesnio užbaigto šildymo ciklo', run_cmp_none_days: 'Per pastarąsias {d} d. nėra ankstesnio užbaigto šildymo ciklo',
     run_cmp_after: 'po {kind}', run_cmp_cascade: 'Visos kaskados, o ne atskirų kompresorių ciklai',
   },
   tr: {
@@ -3250,7 +3372,7 @@ const HFC_EDITOR = {
     assistant_title: 'Navrhované mapovanie entít',
     assistant_intro: 'Kontrolujú sa presné anglické a nemecké názvy, jednotky a triedy zariadení (device classes). Vyberte každý návrh, ktorý chcete uložiť.',
     assistant_apply: 'Použiť vybrané návrhy', assistant_none: 'Na tomto zariadení sa nenašli žiadne jednoznačné návrhy.',
-    sec_boiler: 'Kotol / druhý zdroj tepla', boiler_state: 'Kotol v prevádzke (zap/vyp, alebo výkon nad 0)', boiler_power: 'Výkon kotla (W alebo kW)', boiler_flow: 'Teplota výstupu z kotla (°C)',
+    sec_boiler: 'Kotol / druhý zdroj tepla', hydraulic_separator: 'Hydraulický vyrovnávač (anuloid) medzi zdrojmi tepla a spotrebičmi', boiler_parallel: 'Kotol vedľa tepelného čerpadla s vlastným prívodom a spiatočkou (paralelne)', bivalence_heating: 'Kotol pomáha s vykurovaním pod (vonkajšia °C)', bivalence_dhw: 'Kotol pomáha s teplou vodou pod (vonkajšia °C)', alternative_point: 'Tepelné čerpadlo vypnuté pod (vonkajšia °C)', boiler_state: 'Kotol v prevádzke (zap/vyp, alebo výkon nad 0)', boiler_power: 'Výkon kotla (W alebo kW)', boiler_flow: 'Teplota výstupu z kotla (°C)',
     dhw_loss_sensor: 'Meranie pohotovostných strát TÚV (°C)',
     hc_mixer: 'Poloha alebo podiel zmiešavacieho ventilu (%, zobrazené podľa stavu)', hc_mixer_opening: 'Otváranie motora zmiešavača (zap/vyp)', hc_mixer_closing: 'Zatváranie motora zmiešavača (zap/vyp)',
     hc_flow_label: 'Zobraziť prívod okruhu', hc_return_label: 'Zobraziť spiatočku okruhu', dew_point_margin: 'Minimálny odstup od rosného bodu (K)', series_buffer: 'Sériový akumulačný zásobník na spiatočke', series_bypass: 'Sériový akumulačný zásobník s obtokovým ventilom (vypnuté: okruhy bežia v odmrazovaní)', primary_pump: 'Primárne čerpadlo', hc_name: 'Názov okruhu 1', hc2_name: 'Názov okruhu 2', hc3_name: 'Názov okruhu 3', hc4_name: 'Názov okruhu 4', hc5_name: 'Názov okruhu 5', hc6_name: 'Názov okruhu 6',
@@ -3298,7 +3420,7 @@ const HFC_EDITOR = {
     hc_flow: 'Teplota prívodu okruhu', hc_return: 'Teplota spiatočky okruhu', hc_setpoint: 'Cieľová teplota prívodu okruhu',
     hc_mode: 'Režim okruhu', hc_pump: 'Čerpadlo okruhu beží (binárne)', hc_volume: 'Prietok okruhu', hc_curve_offset: 'Posun vykurovacej krivky (K)', hc_pressure: 'Tlak vo vykurovacom okruhu', brine_pressure: 'Tlak v okruhu nemrznúcej zmesi',
     cutout_high_pressure: 'Vysokotlakové vypnutia (počet udalostí, nie tlak)', cutout_low_pressure: 'Nízkotlakové vypnutia (počet udalostí, nie tlak)', cutout_temperature: 'Teplotné vypnutia (počet udalostí, nie teplota)',
-    room: 'Teplota v miestnosti', room_target: 'Cieľová teplota v miestnosti', room_humidity: 'Vlhkosť v miestnosti (%)', dew_point: 'Rosný bod (°C, voliteľné)',
+    room: 'Teplota v miestnosti', room_target: 'Cieľová teplota v miestnosti', room_humidity: 'Vlhkosť v miestnosti (%)', rooms: 'Pridať ďalšiu izbovú teplotu', rooms_name: 'Názov', rooms_temperature: 'Snímač teploty', rooms_humidity: 'Snímač vlhkosti (voliteľné)', dew_point: 'Rosný bod (°C, voliteľné)',
     env_energy: 'Celková energia prostredia', pv: 'Výkon z FVE (W)', battery: 'Výkon z batérie (W)', grid: 'Výkon zo siete (W)',
     cop_heating_today: 'COP vykurovania dnes', cop_dhw_today: 'COP TÚV dnes', energy_today: 'Energia dnes (kWh)',
     pv_share_today: 'Podiel FVE dnes (%)', starts_today: 'Počet štartov kompresora dnes',
@@ -3389,7 +3511,7 @@ const HFC_EDITOR = {
     assistant_title: 'Navrhované mapování entit',
     assistant_intro: 'Kontrolují se přesné anglické a německé názvy, jednotky a třídy zařízení (device classes). Vyberte každý návrh, který chcete uložit.',
     assistant_apply: 'Použít vybrané návrhy', assistant_none: 'Na tomto zařízení nebyly nalezeny žádné jednoznačné návrhy.',
-    sec_boiler: 'Kotel / druhý zdroj tepla', boiler_state: 'Kotel v provozu (zap/vyp, nebo výkon nad 0)', boiler_power: 'Výkon kotle (W nebo kW)', boiler_flow: 'Teplota výstupu z kotle (°C)',
+    sec_boiler: 'Kotel / druhý zdroj tepla', hydraulic_separator: 'Hydraulický vyrovnávač (anuloid) mezi zdroji tepla a spotřebiči', boiler_parallel: 'Kotel vedle tepelného čerpadla s vlastním přívodem a zpátečkou (paralelně)', bivalence_heating: 'Kotel pomáhá s vytápěním pod (venkovní °C)', bivalence_dhw: 'Kotel pomáhá s teplou vodou pod (venkovní °C)', alternative_point: 'Tepelné čerpadlo vypnuto pod (venkovní °C)', boiler_state: 'Kotel v provozu (zap/vyp, nebo výkon nad 0)', boiler_power: 'Výkon kotle (W nebo kW)', boiler_flow: 'Teplota výstupu z kotle (°C)',
     dhw_loss_sensor: 'Měření pohotovostních ztrát TÚV (°C)',
     hc_mixer: 'Poloha nebo podíl směšovacího ventilu (%, zobrazeno podle stavu)', hc_mixer_opening: 'Otevírání motoru směšovače (zap/vyp)', hc_mixer_closing: 'Zavírání motoru směšovače (zap/vyp)',
     hc_flow_label: 'Zobrazit přívod okruhu', hc_return_label: 'Zobrazit zpátečku okruhu', dew_point_margin: 'Minimální odstup od rosného bodu (K)', series_buffer: 'Sériový akumulační zásobník na zpátečce', series_bypass: 'Sériový akumulační zásobník s obtokovým ventilem (vypnuto: okruhy běží v odmrazování)', primary_pump: 'Primární čerpadlo', hc_name: 'Název okruhu 1', hc2_name: 'Název okruhu 2', hc3_name: 'Název okruhu 3', hc4_name: 'Název okruhu 4', hc5_name: 'Název okruhu 5', hc6_name: 'Název okruhu 6',
@@ -3437,7 +3559,7 @@ const HFC_EDITOR = {
     hc_flow: 'Teplota přívodu okruhu', hc_return: 'Teplota zpátečky okruhu', hc_setpoint: 'Cílová teplota přívodu okruhu',
     hc_mode: 'Režim okruhu', hc_pump: 'Čerpadlo okruhu běží (binární)', hc_volume: 'Průtok okruhu', hc_curve_offset: 'Posun topné křivky (K)', hc_pressure: 'Tlak v topném okruhu', brine_pressure: 'Tlak v okruhu nemrznoucí směsi',
     cutout_high_pressure: 'Vysokotlaká vypnutí (počet událostí, nikoli tlak)', cutout_low_pressure: 'Nízkotlaká vypnutí (počet událostí, nikoli tlak)', cutout_temperature: 'Teplotní vypnutí (počet událostí, nikoli teplota)',
-    room: 'Teplota v místnosti', room_target: 'Cílová teplota v místnosti', room_humidity: 'Vlhkost v místnosti (%)', dew_point: 'Rosný bod (°C, volitelné)',
+    room: 'Teplota v místnosti', room_target: 'Cílová teplota v místnosti', room_humidity: 'Vlhkost v místnosti (%)', rooms: 'Přidat další pokojovou teplotu', rooms_name: 'Název', rooms_temperature: 'Snímač teploty', rooms_humidity: 'Snímač vlhkosti (volitelné)', dew_point: 'Rosný bod (°C, volitelné)',
     env_energy: 'Celková energie prostředí', pv: 'Výkon z FVE (W)', battery: 'Výkon z baterie (W)', grid: 'Výkon ze sítě (W)',
     cop_heating_today: 'COP vytápění dnes', cop_dhw_today: 'COP TUV dnes', energy_today: 'Energie dnes (kWh)',
     pv_share_today: 'Podíl FVE dnes (%)', starts_today: 'Počet startů kompresoru dnes',
@@ -3586,7 +3708,7 @@ const HFC_EDITOR = {
     hc_flow: 'Aanvoertemperatuur groep (°C)', hc_return: 'Retourtemperatuur groep (°C)', hc_setpoint: 'Aanvoerdoel groep (°C)',
     hc_mode: 'Stand groep (statustekst)', hc_pump: 'Groepspomp actief (aan/uit)', hc_volume: 'Debiet van de verwarmingsgroep (l/h of l/min, groepspomp)', hc_curve_offset: 'Verschuiving stooklijn (K)', hc_pressure: 'Druk verwarmingsgroep (bar)', brine_pressure: 'Druk broncircuit (bar)',
     cutout_high_pressure: 'Hogedrukuitschakelingen (aantal keer, geen druk)', cutout_low_pressure: 'Lagedrukuitschakelingen (aantal keer, geen druk)', cutout_temperature: 'Temperatuuruitschakelingen (aantal keer, geen temperatuur)',
-    room: 'Kamertemperatuur (°C)', room_target: 'Kamerdoel (°C)', room_humidity: 'Luchtvochtigheid kamer (%)', dew_point: 'Dauwpunt (°C, optioneel)',
+    room: 'Kamertemperatuur (°C)', room_target: 'Kamerdoel (°C)', room_humidity: 'Luchtvochtigheid kamer (%)', rooms: 'Extra kamertemperatuur toevoegen', rooms_name: 'Naam', rooms_temperature: 'Temperatuursensor', rooms_humidity: 'Vochtigheidssensor (optioneel)', dew_point: 'Dauwpunt (°C, optioneel)',
     env_energy: 'Omgevingsenergie totaal (kWh)', pv: 'Vermogen uit PV (W)', battery: 'Vermogen uit accu (W)', grid: 'Vermogen uit net (W)',
     cop_heating_today: 'COP verwarmen vandaag', cop_dhw_today: 'COP warm water vandaag', energy_today: 'Energie vandaag (kWh)',
     pv_share_today: 'PV-aandeel vandaag (%)', starts_today: 'Compressorstarts vandaag',
@@ -3596,7 +3718,7 @@ const HFC_EDITOR = {
     assistant_intro: 'Exacte Engelse en Duitse namen, eenheden en apparaatklassen worden gecontroleerd. Selecteer elk voorstel dat je wilt opslaan.',
     assistant_apply: 'Geselecteerde voorstellen gebruiken',
     assistant_none: 'Geen eenduidige voorstellen gevonden op dit apparaat.',
-    sec_boiler: 'Ketel / tweede warmteopwekker', boiler_state: 'Ketel actief (aan/uit, of een vermogen boven 0)', boiler_power: 'Ketelvermogen (W of kW)', boiler_flow: 'Aanvoertemperatuur ketel (°C)',
+    sec_boiler: 'Ketel / tweede warmteopwekker', hydraulic_separator: 'Open verdeler tussen de warmteopwekkers en de verbruikers', boiler_parallel: 'Ketel naast de warmtepomp met eigen aanvoer en retour (parallel)', bivalence_heating: 'Ketel helpt mee met verwarmen onder (buiten °C)', bivalence_dhw: 'Ketel helpt mee met warm water onder (buiten °C)', alternative_point: 'Warmtepomp uit onder (buiten °C)', boiler_state: 'Ketel actief (aan/uit, of een vermogen boven 0)', boiler_power: 'Ketelvermogen (W of kW)', boiler_flow: 'Aanvoertemperatuur ketel (°C)',
     hc_mixer: 'Stand of aandeel mengklep (%, getoond zoals gemeld)', hc_mixer_opening: 'Mengklepmotor opent (aan/uit)', hc_mixer_closing: 'Mengklepmotor sluit (aan/uit)',
     src_exhaust: 'Afvoerlucht (ventilatie)', condenser: 'Condensor', condenser_water: 'In de warmtepomp (waterleidingen naar het vat)', condenser_tank: 'In het combivat (geen waterleiding)',
     unit_vaillant_pro: 'Vaillant aroTHERM pro', spread_unit: 'Eenheid voor ΔT (temperatuurverschillen)',
@@ -3696,7 +3818,7 @@ const HFC_EDITOR = {
     hc_radiator: 'Plokštiniai radiatoriai', hc_column: 'Sekcijiniai radiatoriai', brine_pressure_min: 'Glikolio slėgio įspėjimas žemiau',
     brine_pressure_crit: 'Kritinis glikolio slėgis žemiau', brine_pressure_max: 'Glikolio slėgio įspėjimas virš', hc_pressure_min: 'Šildymo slėgio įspėjimas žemiau',
     hc_pressure_crit: 'Kritinis šildymo slėgis žemiau', hc_pressure_max: 'Šildymo slėgio įspėjimas virš', sec_hp: 'Šilumos siurblys',
-    sec_boiler: 'Katilas / antrasis šilumos šaltinis', sec_storage: 'Talpa', sec_hc: 'Šildymo kontūras ir namas',
+    sec_boiler: 'Katilas / antrasis šilumos šaltinis', hydraulic_separator: 'Hidraulinis atskirtuvas tarp šilumos šaltinių ir vartotojų', boiler_parallel: 'Lygiagretus katilas šalia šilumos siurblio su atskiru padavimu ir grįžtamuoju', bivalence_heating: 'Katilas padeda šildymui žemiau (lauko °C)', bivalence_dhw: 'Katilas padeda karštam vandeniui žemiau (lauko °C)', alternative_point: 'Šilumos siurblys išjungiamas žemiau (lauko °C)', sec_storage: 'Talpa', sec_hc: 'Šildymo kontūras ir namas',
     sec_power: 'Energijos šaltiniai', sec_stats: 'Statistika', mode: 'Darbo režimas (būsenos tekstas)',
     status: 'Būsena / sub-būsena (tekstas)', compressor: 'Veikia kompresorius (on/off arba dažnis / apsukos virš 0)', defrost: 'Aktyvus atitirpinimas (on/off)',
     fan_speed: 'Ventiliatoriaus apsukos (rpm arba on/off)', power: 'Šilumos siurblio elektros galia (W arba kW)', heat: 'Šiluminė galia (kW arba W)',
@@ -3716,7 +3838,7 @@ const HFC_EDITOR = {
     hc_mixer_opening: 'Pamaišymo vožtuvo pavara atsidaro (on/off)', hc_mixer_closing: 'Pamaišymo vožtuvo pavara užsidaro (on/off)', hc_pressure: 'Šildymo kontūro slėgis (bar)',
     brine_pressure: 'Glikolio kontūro slėgis (bar)', cutout_high_pressure: 'Aukšto slėgio atjungimai (įvykių skaičius, ne slėgis)', cutout_low_pressure: 'Žemo slėgio atjungimai (įvykių skaičius, ne slėgis)',
     cutout_temperature: 'Temperatūros atjungimai (įvykių skaičius, ne temperatūra)', room: 'Kambario temperatūra (°C)', room_target: 'Tikslinė kambario temperatūra (°C)',
-    room_humidity: 'Kambario drėgmė (%)', dew_point: 'Rasos taškas (°C, neprivaloma)', env_energy: 'Bendra aplinkos energija (kWh)',
+    room_humidity: 'Kambario drėgmė (%)', rooms: 'Pridėti papildomą kambario temperatūrą', rooms_name: 'Pavadinimas', rooms_temperature: 'Temperatūros jutiklis', rooms_humidity: 'Drėgmės jutiklis (nebūtina)', dew_point: 'Rasos taškas (°C, neprivaloma)', env_energy: 'Bendra aplinkos energija (kWh)',
     pv: 'Galia iš saulės elektrinės PV (W)', battery: 'Galia iš akumuliatoriaus (W)', grid: 'Galia iš tinklo (W)',
     cop_heating_today: 'Šildymo COP šiandien', cop_dhw_today: 'Karšto vandens COP šiandien', energy_today: 'Energija šiandien (kWh)',
     pv_share_today: 'PV dalis šiandien (%)', starts_today: 'Kompresoriaus paleidimai šiandien',
@@ -10369,9 +10491,21 @@ class HeatpumpFlowCard extends HTMLElement {
   _gaugeSvg() {
     // Without a water line from the heat pump (condenser in the storage) the pressure stands at circuit 1.
     if (!this._e.system_pressure || this._parts?.condenser) return '';
-    return `<g class="tap pressure" id="pressure-system" data-entity="${this._esc(this._e.system_pressure)}">
-      <path class="gauge-stem" d="M308 376 V368"/><circle class="gauge" cx="308" cy="359" r="9"/><path class="gauge-hand" d="M308 359 L313 354"/>
-      <text class="pressure-label" id="t-system-pressure" x="322" y="364" text-anchor="start" data-fit="88"></text></g>`;
+    const P = this._parts || {};
+    const gauge = (x, stem, cy, label) => `<g class="tap pressure" id="pressure-system" data-entity="${this._esc(this._e.system_pressure)}">
+      <path class="gauge-stem" d="M${x} ${stem}"/><circle class="gauge" cx="${x}" cy="${cy}" r="9"/><path class="gauge-hand" d="M${x} ${cy} L${x + 5} ${cy - 5}"/>
+      <text class="pressure-label" id="t-system-pressure" ${label}></text></g>`;
+    // A hybrid generator column (#493) takes the stretch of the return beside the heat pump: the separator stands there, and the
+    // boiler's flow rises through it (#609). With a separator the gauge stands on the consumers' return before it, on the stretch
+    // along the bottom; with a parallel boiler on the common return right of the boiler's riser.
+    if (P.separator) return gauge(430, '491 V483', 474, 'x="444" y="479" text-anchor="start" data-fit="70"');
+    if (P.boilerParallel) {
+      // Between the riser and the flow down to the circuits at x 420 a value beside the dial does not fit the larger type of a
+      // narrow card: it stands above the dial, from just right of the riser.
+      const tee = this._hybridGeo().tee;
+      return gauge(tee + 22, '376 V368', 359, `x="${tee + 10}" y="343" text-anchor="start" data-fit="${414 - tee - 10}"`);
+    }
+    return gauge(308, '376 V368', 359, 'x="322" y="364" text-anchor="start" data-fit="88"');
   }
 
   // Solar thermal loop into the right side of the DHW tank. Drawn before the tank, so the tank covers the pipe ends; at the
