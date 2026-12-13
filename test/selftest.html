@@ -1814,6 +1814,20 @@
     add(`sensor.${ctl}_aktiver_fehler`, 'controller_current_error', 'OK');
     add('sensor.vr_70_mixer_expansion_module_vr_70_aktiver_fehler', 'vr70_current_error', 'OK');
     add(`binary_sensor.${ctl}_aktiver_fehler`, 'active_fault', 'off');
+    // The additions of the integration's maintainer (#547, R91g): condenser outlet, one-time charge, away mode, the cooling and aux
+    // counters, hours and starts per use, the zone mode as a control.
+    add(`sensor.${ou}_kondensator_flussigkeitsaustrittstemperatur`, 'condensate_temp', '30.2', '°C');
+    add(`switch.${ctl}_einmalige_warmwasserladung`, 'dhw_boost_switch', 'off');
+    add(`switch.${ctl}_abwesenheitsmodus`, 'holiday_mode_switch', 'on');
+    add(`select.${ctl}_betriebsart_zone_1`, 'z1_op_mode', 'auto');
+    add(`sensor.${ou}_stromverbrauch_kuhlen_gesamt`, 'energy_electric_cool', '20100', 'Wh');
+    add(`sensor.${ou}_historischer_kuhl_eer`, 'calculated_cool_eer', '3.4');
+    add(`sensor.${st}_energie_zusatzheizung`, 'vwzio_heater_energy', '42', 'kWh');
+    add(`sensor.${ou}_betriebsstunden_verdichter_heizen`, 'stats_compressor_hc_hours', '2700', 'h');
+    add(`sensor.${ou}_betriebsstunden_verdichter_warmwasser`, 'stats_compressor_hwc_hours', '420', 'h');
+    add(`sensor.${ou}_verdichterstarts_heizen`, 'stats_compressor_hc_starts', '3900');
+    add(`sensor.${ou}_verdichterstarts_warmwasser`, 'stats_compressor_hwc_starts', '480');
+    add(`sensor.${ou}_verdichterstarts_kuhlen`, 'stats_compressor_cool_starts', '30');
     const hass = () => hassOf({ ...states }, registry);
     check(C.getStubConfig(hass()).preset === 'arotherm_ebusd', `aroTHERM (arotherm-genia-ebusd) is detected (${JSON.stringify(C.getStubConfig(hass()))})`);
     const r = C._resolve({ preset: 'arotherm_ebusd' }, hass()); const e = r.entities;
@@ -1851,6 +1865,11 @@
     set(`sensor.${ou}_drehzahl_lufter_2`, '410'); twoFans.hass = hass(); await wait(5);
     check(fanOn('fan2'), 'aroTHERM: the second fan turns from its own speed');
     twoFans.remove(); delete states[`sensor.${ou}_drehzahl_lufter_2`]; delete registry[`sensor.${ou}_drehzahl_lufter_2`];
+    check(e.liquid_temp === `sensor.${ou}_kondensator_flussigkeitsaustrittstemperatur` && e.dhw_once === `switch.${ctl}_einmalige_warmwasserladung`
+      && e.program === `switch.${ctl}_abwesenheitsmodus`
+      && r.presetControls.join() === [`select.${ctl}_betriebsart_zone_1`, `select.${ctl}_warmwasserbetriebsart`, `number.${ctl}_warmwasser_solltemperatur`,
+        `switch.${ctl}_einmalige_warmwasserladung`, `switch.${ctl}_abwesenheitsmodus`].join(),
+    `aroTHERM: condenser outlet, one-time charge and away mode; zone and hot-water mode, target and both switches as controls (#547: ${r.presetControls.join(', ')})`);
     const findings = C._checks({ preset: 'arotherm_ebusd' }, hass(), r).map((f) => `${f.key}:${f.code}`);
     check(!findings.length, `aroTHERM: the mapping passes the plausibility checks (${findings.join(', ')})`);
     const card = mount({ preset: 'arotherm_ebusd' }, hass()); await wait(20);
@@ -1861,6 +1880,12 @@
       && card._tileMap.heat_dhw?.total === `sensor.${ou}_thermische_energie_warmwasser`
       && card._tileMap.heat_heating?.total === `sensor.${ou}_thermische_energie_heizen` && !card._tileMap.heat,
     `aroTHERM: tiles from the lifetime counters and COPs; heat per use, no combined heat tile from one counter (${JSON.stringify(card._tileMap.cop_heating)} / ${JSON.stringify(card._tileMap.heat)})`);
+    const tm = card._tileMap;
+    check(tm.energy_cooling?.total === `sensor.${ou}_stromverbrauch_kuhlen_gesamt` && tm.cop_cooling?.total === `sensor.${ou}_historischer_kuhl_eer`
+      && tm.energy_aux?.total === `sensor.${st}_energie_zusatzheizung` && tm.hours_heating?.total === `sensor.${ou}_betriebsstunden_verdichter_heizen`
+      && tm.hours_dhw?.total === `sensor.${ou}_betriebsstunden_verdichter_warmwasser` && tm.cycles_heating?.total === `sensor.${ou}_verdichterstarts_heizen`
+      && tm.cycles_dhw?.total === `sensor.${ou}_verdichterstarts_warmwasser` && tm.cycles_cooling?.total === `sensor.${ou}_verdichterstarts_kuhlen` && !tm.solar_thermal,
+    `aroTHERM: cooling electricity and EER, aux energy, hours and starts per use as tiles; no solar tile without its sensor (#547: ${JSON.stringify(tm.cycles_cooling)})`);
     // The details have no total COP from the heating counter alone (it would leave out the hot water).
     check(!card._drawerRows().flatMap(([, rows]) => rows).some((x) => x && ['heat_total', 'cop_total'].includes(x[0])),
       'aroTHERM: no heat total and no total COP in the details');
