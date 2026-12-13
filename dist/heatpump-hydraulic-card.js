@@ -1844,6 +1844,9 @@ const HFC_PRESETS = {
         dhw_target: [ctx.key('arotherm_genia_ebusd', 'number', 'hwc_temp_desired'), ctx.key('arotherm_genia_ebusd', 'water_heater', 'dhw_water_heater')]
           .filter(Boolean),
         dhw_mode: ctx.key('arotherm_genia_ebusd', 'select', 'hwc_op_mode'),
+        // One-time charge and away mode, the switches of the integration (#547, R91g).
+        dhw_once: ctx.key('arotherm_genia_ebusd', 'switch', 'dhw_boost_switch'),
+        program: ctx.key('arotherm_genia_ebusd', 'switch', 'holiday_mode_switch'),
         circulation: ctx.key('arotherm_genia_ebusd', 'calendar', 'circulation_schedule_calendar'),
         hc_flow: one ? s('hc1_flow_temp') : undefined,
         hc_setpoint: one ? s('hc1_actual_flow_temp_desired') : undefined,
@@ -1868,6 +1871,7 @@ const HFC_PRESETS = {
         cond_temp: s('condensation_temp'),
         suction_temp: s('compressor_inlet_temp'),
         hot_gas: s('compressor_outlet_temp'),
+        liquid_temp: s('condensate_temp'),
         high_pressure: s('refrigerant_high_pressure'),
         eev: s('eev_position_abs'),
         superheat: s('superheat'),
@@ -1880,14 +1884,20 @@ const HFC_PRESETS = {
       return {
         energy: t('calculated_system_total_energy'), energy_heating: t('calculated_heating_total_energy'),
         energy_dhw: t('calculated_dhw_total_energy'),
+        energy_cooling: t('energy_electric_cool'), energy_aux: t('vwzio_heater_energy'),
         heat_heating: t('energy_thermal_hc'), heat_dhw: t('energy_thermal_hwc'), heat_cooling: t('energy_thermal_cool'),
-        cop_heating: t('calculated_hc_cop'), cop_dhw: t('calculated_hwc_cop'),
+        cop_heating: t('calculated_hc_cop'), cop_dhw: t('calculated_hwc_cop'), cop_cooling: t('calculated_cool_eer'),
         starts: t('stats_compressor_starts'), hours: t('stats_compressor_hours'),
+        hours_heating: t('stats_compressor_hc_hours'), hours_dhw: t('stats_compressor_hwc_hours'),
+        cycles_heating: t('stats_compressor_hc_starts'), cycles_dhw: t('stats_compressor_hwc_starts'), cycles_cooling: t('stats_compressor_cool_starts'),
+        // Off by default in the integration; only with solar thermal.
+        solar_thermal: t('solar_yield_total'),
       };
     },
     // Each unit's current error reads OK without one; active_fault is the integration's problem sensor.
     errors: (p, i, ctx) => [
-      ...['hmu_current_error', 'vwzio_current_error', 'controller_current_error', 'vr70_current_error'].map((tk) => ctx.key('arotherm_genia_ebusd', 'sensor', tk)),
+      // vr71_current_error: the VR 71 / FM5 mixer module, from the integration's v1.5.0.
+      ...['hmu_current_error', 'vwzio_current_error', 'controller_current_error', 'vr70_current_error', 'vr71_current_error'].map((tk) => ctx.key('arotherm_genia_ebusd', 'sensor', tk)),
       ctx.key('arotherm_genia_ebusd', 'binary_sensor', 'active_fault'),
     ].filter(Boolean),
     error_ok: ['ok'],
@@ -1906,6 +1916,10 @@ const HFC_PRESETS = {
       cool_prerun: 'cooling', cool_compressor_active: 'cooling', cool_overrun: 'cooling', cool_compressor_shutdown: 'cooling',
       cool_compressor_blocked: 'blocked',
     },
+    program_map: { on: 'holiday', off: 'none' },
+    // Operating mode of zone 1, hot-water mode and target, one-time charge and away mode (#547, R91g).
+    controls: (p, i, ctx) => [['select', 'z1_op_mode'], ['select', 'hwc_op_mode'], ['number', 'hwc_temp_desired'], ['switch', 'dhw_boost_switch'],
+      ['switch', 'holiday_mode_switch']].map(([d, tk]) => ctx.key('arotherm_genia_ebusd', d, tk)).filter(Boolean),
     // SecondaryCircuitStatus of the hydraulic station: the two contacts "PV" (boost) and "EVU" (lock); the lock wins.
     sg_ready_map: { normal: 'normal', pv_boost: 'boost', evu_lock: 'blocked', evu_lock_pv_boost: 'blocked' },
   },

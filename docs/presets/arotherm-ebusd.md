@@ -13,7 +13,7 @@ For Vaillant aroTHERM / aroTHERM plus and Saunier Duval GeniaAir with the HACS i
 
 This is a different integration from ebusd's own MQTT discovery. For that one, use [`preset: ebusd`](ebusd.md).
 
-The preset is built from the integration source (after v1.4.1) and the entity list of an aroTHERM plus VWL 55/6 with a sensoCOMFORT (#547). It is not marked as tested until that installation confirms it.
+The preset is built from the integration source (after v1.4.1) and the entity list of an aroTHERM plus VWL 55/6 with a sensoCOMFORT (#547). It is not marked as tested until that installation confirms it. The integration's maintainer checked it on a Saunier Duval GeniaAir Max ES 15 with a HPIM 7 and a MiPro Sense and added the mappings of the one-time charge, the away mode, the cooling and aux counters, hours and starts per use and the controls (#547).
 
 What you get:
 - the outdoor unit's status code (`hmu_status_code`) as the mode, with the same texts as ebusd's `RunDataStatuscode`: compressor and immersion heater phases for heating, hot water and cooling, defrost (`deicing_active`), frost protection, air purging, blocked states. The controller's operating state (`standby`, `heating`, `cooling`, `dhw`) is the fallback. Fault codes such as `fan1_blocked` show as text.
@@ -23,14 +23,16 @@ What you get:
 - the power of the outdoor unit plus the hydraulic station, so the backup heater counts in; the heat output the integration calculates from flow rate and spread
 - the backup heater from its own power sensor `backup_heater_power` (W). The integration creates it as a diagnostic entity that is disabled by default: enable it in Home Assistant to see the heater. The power of the hydraulic station is not used for this, because it reads the heater's standby of about 40 W all the time (#547).
 - the hot-water tank, its target (number, else the water heater), the hot-water mode and the circulation schedule (calendar)
+- the one-time hot-water charge (`dhw_boost_switch`, `dhw_once`) and the away mode (`holiday_mode_switch`, `program`: on is holiday)
 - heating circuit 1: flow, target flow, pump and mixer movement; zone 1: room temperature, target and humidity
 - system pressure, solar collector and solar pump
 - SG Ready from the hydraulic station (`sg_ready_status`, integration 1.4.1 or newer): `pv_boost` is boost, `evu_lock` and `evu_lock_pv_boost` are blocked
 - compressor hours and starts, hot-water hours and starts of the backup heater
 - lifetime total of the electricity of outdoor unit and hydraulic station (`energy_total`)
-- tiles: electricity in total and per use, heat per use, the integration's lifetime COP for heating and hot water, compressor starts and hours
-- refrigerant circuit: evaporation and condensation, suction gas and hot gas, high pressure, expansion valve position, superheat and subcooling
-- the current error of the outdoor unit, the hydraulic station, the controller and the VR 70 (each reads `OK` without one) and the integration's fault sensor as the error chip
+- tiles: electricity in total, per use and for cooling, heat per use, the integration's lifetime COP for heating and hot water and EER for cooling, the energy of the backup heater, compressor starts and hours in total and per use (heating, hot water, cooling starts), the solar thermal yield (disabled by default in the integration)
+- quick controls: the operating mode of zone 1, the hot-water mode and target, the one-time charge and the away mode
+- refrigerant circuit: evaporation and condensation, suction gas and hot gas, the liquid at the condenser outlet (`condensate_temp`), high pressure, expansion valve position, superheat and subcooling
+- the current error of the outdoor unit, the hydraulic station, the controller, the VR 70 and the VR 71 (integration 1.5.0 or newer; each reads `OK` without one) and the integration's fault sensor as the error chip
 
 ## Not mapped
 
@@ -41,4 +43,5 @@ What you get:
 - **Heat total and total COP:** the integration counts heat per use only (`energy_thermal_hc`, `energy_thermal_hwc`), and `heat_total` and the heat tile read one counter each. They show as the tiles heat heating and heat hot water, with the integration's COP per use. A template sensor of your own that adds both counters (state class `total_increasing`) can be mapped as `heat_total`.
 - **Environmental yield:** exists per use (`energy_env_yield_hc`, `energy_env_yield_hwc`) and as the controller's total (`bass3_yield_total`); not mapped, since its relation to the electricity counter of both units is not documented.
 - **Mode fallback:** while the outdoor unit's status code is unavailable, the controller's coarse operating state is the mode; the card resolves again when the status code drops out or comes back.
-- **Further circuits:** the integration reports heating circuit 1 and zone 1 only.
+- **Further circuits:** the integration reports heating circuit 1 and zone 1 only; circuits 2 and 3 come with its v1.5.0.
+- **Backup heater hours and starts for heating:** `aux_hours` and `aux_starts` read one entity each, the hot-water counters; the heating counters (`stats_vwzio_heater_hc_hours`, `stats_vwzio_heater_hc_starts`) can be put on tiles as entities.
