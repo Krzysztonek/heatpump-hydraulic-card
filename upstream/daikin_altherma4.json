@@ -1,0 +1,61 @@
+{
+  "preset": "daikin_altherma4",
+  "reviewed": {
+    "date": "2026-12-13",
+    "version": "v0.7.4",
+    "note": "Built from ha_daikin_altherma4_modbus v0.7.4: register numbers, units and state texts from core/register_constants.py, names from translations/en.json (translation keys are the register numbers); checked against the report and the answers of an Altherma 4 with integrated tank in #622."
+  },
+  "unmapped": {
+    "status": "No sub-state text; Active operation state (normal, maintenance, restart_pending) is about the controller, not the heat pump.",
+    "fan_speed": "No fan register.",
+    "source_volume": "Air source: no source flow.",
+    "source_in": "No air inlet register.",
+    "source_out": "No air outlet register.",
+    "brine_pressure": "Air source only.",
+    "pv_boost": "Demand response mode (input 65) is the SG Ready state; there is no separate PV boost.",
+    "hc_return": "No return temperature per zone.",
+    "hc_pump": "Main zone running and the PWM of the mixing kit pumps are a demand and a speed, not the pump state.",
+    "hc_mode": "No operating state per zone.",
+    "hc_volume": "No flow rate per zone.",
+    "room_target": "Two holding registers (6 and 76) carry the same name, Room thermostat control Heating setpoint Main; which one the unit uses is not known yet.",
+    "circulation": "No hot-water circulation pump register.",
+    "buffer_top": "No buffer register.",
+    "buffer_middle": "No buffer register.",
+    "buffer_bottom": "No buffer register.",
+    "buffer_mode": "No buffer register.",
+    "buffer_heater": "No buffer register.",
+    "solar_collector": "No solar register.",
+    "solar_pump": "No solar register.",
+    "hours": "No operating hours register.",
+    "starts_total": "No start counter.",
+    "aux_hours": "No backup heater hours.",
+    "energy_total": "No energy counter; Heat pump power consumption is the power of this moment.",
+    "env_energy": "No energy counter.",
+    "heat_total": "No energy counter.",
+    "compressor_speed": "No compressor frequency register.",
+    "evap_temp": "No refrigerant register besides the liquid temperature.",
+    "cond_temp": "No condensation temperature; the liquid refrigerant temperature is mapped as liquid_temp.",
+    "suction_temp": "No refrigerant register besides the liquid temperature.",
+    "hot_gas": "No refrigerant register besides the liquid temperature.",
+    "low_pressure": "No refrigerant pressure register.",
+    "high_pressure": "No refrigerant pressure register.",
+    "eev": "No expansion valve register.",
+    "superheat": "No refrigerant register besides the liquid temperature.",
+    "subcooling": "No refrigerant register besides the liquid temperature.",
+    "cutout_high_pressure": "No cut-out counters.",
+    "cutout_low_pressure": "No cut-out counters.",
+    "cutout_temperature": "No cut-out counters."
+  },
+  "sources": [
+    {
+      "repo": "joklee/ha_daikin_altherma4_modbus",
+      "branch": "main",
+      "paths": [
+        "custom_components/ha_daikin_altherma4_modbus/core/register_constants.py",
+        "custom_components/ha_daikin_altherma4_modbus/translations/en.json",
+        "custom_components/ha_daikin_altherma4_modbus/entities/sensor.py",
+        "custom_components/ha_daikin_altherma4_modbus/entities/binary_sensor.py"
+      ]
+    }
+  ]
+}
