@@ -677,7 +677,9 @@
         if (view === 'focus') config.narrow_focus = true;
         delete config.bivalence_heating; delete config.bivalence_dhw; delete config.alternative_point;
         if (points) Object.assign(config, { bivalence_heating: -12, bivalence_dhw: -10, alternative_point: -20 });
-        const extra = { 'binary_sensor.t_boiler': run === 'hp' ? 'off' : 'on', 'sensor.t_boiler_power': [run === 'hp' ? '0' : '14', 'kW'], 'sensor.t_boiler_flow': ['55', '°C'],
+        // The system pressure gauge, which the column displaces from its place on the heat pump's return (#609).
+        config.entities.system_pressure = 'sensor.t_system';
+        const extra = { 'sensor.t_system': ['1.9', 'bar'], 'binary_sensor.t_boiler': run === 'hp' ? 'off' : 'on', 'sensor.t_boiler_power': [run === 'hp' ? '0' : '14', 'kW'], 'sensor.t_boiler_flow': ['55', '°C'],
           ...(run === 'boiler' ? { 'binary_sensor.t_compressor': 'off', 'sensor.t_power': ['8', 'W'], 'sensor.t_volume': ['0', 'L/h'] } : {}) };
         const name = `zone hybrid ${hybrid}${primary ? ' pp' : ''} ${dhw}${points ? ' points' : ''} ${run} ${view}`;
         if (!sweep) await probe(name, config, { ...statesOf(c, 'heat'), ...extra }, { narrow, english: true });

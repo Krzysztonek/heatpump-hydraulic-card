@@ -9569,6 +9569,18 @@
         `separator${pp ? ' and primary pump' : ''}: the flow temperature stays clear of the heat pump box and the separator title (${JSON.stringify({ vl: [vl.x, vl.y, vl.width], title: [title.x, title.y + title.height] })})`);
       lab.remove();
     }
+    // #609: the system pressure gauge leaves the return beside the heat pump, where the separator stands and the boiler's flow
+    // rises: with a separator it stands on the consumers' return along the bottom, with a parallel boiler right of the riser, the value above the dial.
+    for (const [variant, extra] of [['separator', { hydraulic_separator: true }], ['separator and boiler', { hydraulic_separator: true }], ['parallel boiler', { boiler_parallel: true }]]) for (const pp of [false, true]) {
+      const ents = { ...ids, system_pressure: 'sensor.sys', ...(variant === 'separator' ? { boiler_state: null } : {}) };
+      const g = mount({ ...base, ...extra, primary_pump: pp, entities: ents }, hassOf(state(true, true, { 'sensor.sys': ['1.9', 'bar'] }))); await wait(10);
+      const R = g.shadowRoot; const dial = R.querySelector('#pressure-system circle.gauge'); const label = R.getElementById('t-system-pressure').getBBox();
+      const sepB = R.querySelector('.sep-box')?.getBBox(); const tee = g._hybridGeo().tee;
+      const clearSep = !sepB || label.x >= sepB.x + sepB.width || label.y >= sepB.y + sepB.height;
+      const ok = variant === 'parallel boiler' ? +dial.getAttribute('cx') - 9 > tee + 4 && label.x > tee + 4 && label.x + label.width <= 416 : +dial.getAttribute('cx') === 430 && label.x > 438;
+      check(!!dial && label.width > 0 && clearSep && ok, `#609 ${variant}${pp ? ' and primary pump' : ''}: the pressure gauge and its value stay clear of the separator and the boiler's riser (${JSON.stringify({ cx: dial?.getAttribute('cx'), label: [label.x, label.y, label.width].map(Math.round) })})`);
+      g.remove();
+    }
     const brineSep = mount({ ...base, hydraulic_separator: true, source_type: 'brine' }, hassOf(state(true, false))); await wait(10);
     check(!brineSep._parts.separator && !brineSep._parts.boilerParallel && has(brineSep, 'f-boiler'), 'a boiler in series (ground loop) takes the separator\'s stretch: no separator');
     brineSep.remove();
