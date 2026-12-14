@@ -15,9 +15,11 @@ texts:
 
 Only the keys below are accepted. Every leaf must be a string. Values are rendered as plain text. Keep the named placeholders in translated strings:
 
-- `{sources}` in `energy_missing`
+- `{sources}` in `energy_missing`, `{t}` in `hp_off_below`
 - `{h}` in `timeline_title` and `timeline_aria`
 - `{n}` and `{t}` in `run_series`, `{d}` in `run_pause` and `run_missed`, `{n}` and `{m}` in `units_running`
+- `{p}` and `{n}` in `trend_up` and `trend_down`, `{n}` in `trend_steady`, `{p}` in `weather_up` and `weather_down`
+- `{d}` in `run_cmp_none_days` and `run_cmp_loading`, `{kind}` in `run_cmp_after`
 
 ## Top-level keys
 
@@ -36,6 +38,8 @@ combined_tank
 heating_zone
 fresh_water_station
 heating_circuit
+separator
+hp_off_below
 house
 room
 room_target
@@ -56,6 +60,8 @@ brine_in
 brine_out
 well_in
 well_out
+exhaust_in
+exhaust_out
 details
 sec_operation
 sec_hydraulic
@@ -67,6 +73,13 @@ diagnostic_copied
 diagnostic_failed
 fullscreen_open
 fullscreen_close
+trend_up
+trend_down
+trend_steady
+weather_up
+weather_down
+weather_steady
+weather_unsure
 source_flow
 target
 curve_offset
@@ -109,6 +122,22 @@ run_missed
 run_heater
 run_on
 run_off
+run_tank_top
+run_tank_middle
+run_tank_bottom
+sec_months
+month_col
+months_none
+brine_min_prev
+run_compare
+run_compare_aria
+run_duration
+run_pause_before
+run_cmp_none
+run_cmp_none_days
+run_cmp_loading
+run_cmp_after
+run_cmp_cascade
 valve_heating
 valve_cooling
 bypass
@@ -126,12 +155,20 @@ stat_heat
 pv_share
 ```
 
+## `rolling`
+
+```text
+7d
+30d
+```
+
 ## `det`
 
 ```text
 hours
 starts_total
 aux_hours
+aux_starts
 energy_total
 cutout_high_pressure
 cutout_low_pressure
@@ -179,6 +216,8 @@ cop_dhw
 cop_cooling
 cop_total
 spf
+cop_weather
+cop_heating_weather
 energy
 env_energy
 energy_heating
@@ -197,6 +236,9 @@ cycles_heating
 cycles_dhw
 cycles_cooling
 defrosts
+hours_heating
+hours_dhw
+hours_defrost
 hours
 hours_per_start
 load_classes
@@ -221,6 +263,8 @@ pv_production
 solar_thermal
 cost
 dhw_loss
+last_heating_run
+brine_min
 ```
 
 ## `periods`
@@ -231,6 +275,7 @@ today
 yesterday
 week
 month
+last_month
 year
 total
 ```
