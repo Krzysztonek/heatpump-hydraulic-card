@@ -1,6 +1,6 @@
 # Translating the card
 
-The card ships with English, German, Polish, Slovak, Czech and Dutch. More languages are welcome, and a translation does not have to be complete: every text that is missing falls back to English, so a first pull request can cover the most visible texts and others can complete it later.
+The card ships with English, German, Dutch, Polish, Slovak, Czech, Lithuanian, Turkish, Slovenian, Hungarian and Japanese. More languages are welcome, and a translation does not have to be complete: every text that is missing falls back to English, so a first pull request can cover the most visible texts and others can complete it later.
 
 There are two different things people call "translating":
 
