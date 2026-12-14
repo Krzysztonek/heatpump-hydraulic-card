@@ -1,1 +1,0 @@
-- The system pressure gauge no longer covers the hydraulic separator or lies on the parallel boiler's flow: with a separator it stands on the consumers' return along the bottom, with a parallel boiler right of the boiler's riser (#609, reported by zgongc).

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.22.0-beta.3 – 2026-12-14
+- aroTHERM via arotherm-genia-ebusd: the condenser outlet, the one-time hot-water charge and the away mode, tiles for cooling electricity and EER, the backup heater's energy and the hours and starts per use, the VR 71 error and quick controls for the zone and hot-water mode, from the audit of the integration's maintainer R91g (#547).
+- The system pressure gauge no longer covers the hydraulic separator or lies on the parallel boiler's flow: with a separator it stands on the consumers' return along the bottom, with a parallel boiler right of the boiler's riser (#609, reported by zgongc).
+- New preset `daikin_altherma4` for the HACS integration ha_daikin_altherma4_modbus (Daikin Altherma 4 over Modbus): unit operation mode with hot water, compressor, defrost, DHW running as the valve, power and heat, tank with three sensors, main and additional zone, SG Ready and the abnormality as error (#622, report and answers by fwPunsher).
+- New preset `vaillant_ebus` for the HACS integration vaillant-ebus (Vaillant heat pumps over ebusd TCP): operating state, flow and return, brine source, circuits and zones by number, heat from yield plus compressor power, refrigerant circuit and electricity per use (#634, mapping and field data by cmarqu).
+- The run comparison says what it is waiting for: while it loads the heating runs of the last 7 days it shows "Loading the heating runs of the last 7 days" with a small spinner instead of three dots. The spinner stops with `animations: off` and, with `animations: auto`, for reduced motion.
+- Dutch complete for 0.22.0-beta.2: the hydraulic separator, the parallel boiler with its bivalence points, the heat pump's cut-off temperature, further room temperatures and the run comparison over days, by sebastiaan001.
+- Slovak and Czech complete for 0.22.0-beta.2: the hydraulic separator, the parallel boiler with its switch points, further room temperatures and the run comparison over days, by Havinko1991 (#101).
+- Lithuanian complete for 0.22.0-beta.2, the same 12 texts, by Egidijus-hub (#635).
+
 ## 0.22.0-beta.2 – 2026-12-12
 - Cascades with a unit at the buffer: the heat pump box no longer counts that unit ("2 of 2 units"); it counts only the units at the valve, and shows no count for a single one (#173).
 - The outdoor unit drawing no longer covers the heat pump title: the Viessmann Vitocal, and on a narrow card the large Panasonic Aquarea, the large Vaillant aroTHERM plus, the Nefit EnviLine and the Bosch Compress 7001i AW and 7400i AW, now start below it.
