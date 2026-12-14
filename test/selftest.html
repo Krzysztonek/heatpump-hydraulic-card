@@ -10108,8 +10108,14 @@
     const run = (k._tl?.runs || []).find((r) => r.kind === 'heat' && !r.partial && !r.ongoing);
     if (run) { k._selectRun(k._runId(run)); await wait(40); }
     check(!!run && !!q('#tl-run-cmp') && back().length === 0, `#616: the window query alone until the comparison opens (${back().length} earlier queries)`);
-    q('#tl-run-cmp')?.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true })); await wait(120);
+    q('#tl-run-cmp')?.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+    // While the days load, the panel names what it loads (14 December): three dots alone told nothing.
+    const loading = q('#tl-cmp .tl-cmp-load[role="status"]');
+    check(!!loading?.querySelector('.tl-cmp-spin') && /^Loading the heating runs of the last 7 days$/.test(loading.textContent.trim()),
+      `#616: the comparison says that it loads the last days (${q('#tl-cmp')?.textContent.trim()})`);
+    await wait(120);
     k.shadowRoot.getElementById('timeline')._k = null; k._updateTimeline();
+    check(!q('#tl-cmp .tl-cmp-load'), '#616: the loading note goes once the days are there');
     const dur = [...(q('#tl-cmp tbody')?.rows[0]?.cells || [])].slice(1).map((x) => x.textContent);
     const heads = [...k.shadowRoot.querySelectorAll('#tl-cmp thead th')].slice(1).map((x) => x.textContent);
     const days = back().map((m) => Math.round((now - Date.parse(m.start_time)) / H));
