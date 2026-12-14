@@ -2,6 +2,8 @@
 
 Preset `ehs_sentinel`. Back to the [README](../../README.md#supported-heat-pumps).
 
+**Status: confirmed.** On the reporter's installation (#403).
+
 ## Setup
 
 ```yaml

@@ -2,6 +2,8 @@
 
 Preset `open3e`. Back to the [README](../../README.md#supported-heat-pumps).
 
+**Status: confirmed.** On one installation with two heating circuits (#168).
+
 ## Setup
 
 ```yaml

@@ -2,6 +2,8 @@
 
 Preset `nibe`. Back to the [README](../../README.md#supported-heat-pumps).
 
+**Status: untested.** Built from the integration's coil lists and the entity list of an F470 (#253).
+
 ## Setup
 
 ```yaml

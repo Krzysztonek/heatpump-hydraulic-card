@@ -2,6 +2,8 @@
 
 Preset `vaillant_ebus`. Back to the [README](../../README.md#supported-heat-pumps).
 
+**Status: untested.** Built from the integration source and checked against the mapping and field data of a flexoTHERM with a VRC 700 (#634).
+
 ## Setup
 
 ```yaml
