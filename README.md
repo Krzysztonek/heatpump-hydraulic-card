@@ -30,30 +30,30 @@ It shows electricity flowing from **PV, battery and grid** into the heat pump, t
 
 Status: **confirmed** on at least one real installation; **partly** confirmed, for one model, access or mode, the rest from the integration's source; **untested**, built from the source and the entities of one installation, reports welcome. Each preset page lists the models, how it was tested and what it maps. Integrations without "(core)" come from HACS or as firmware.
 
-| Heat pump | Integration | Preset | Status | Coverage |
+| Heat pump | Status | Coverage | Integration | Preset |
 | --- | --- | --- | --- | --- |
-| Aira 6, 8, 12 kW | [ha-airahome](https://github.com/Invy55/ha-airahome) | [`airahome`](docs/presets/airahome.md) | untested | [100 %](docs/COVERAGE.md#airahome) |
-| Alpha Innotec, Novelan, Roth, Siemens, Elco, Buderus, Nibe, Wolf (Luxtronik controller) | [Luxtronik](https://github.com/BenPru/luxtronik) | [`luxtronik`](docs/presets/luxtronik.md) | partly | [93 %](docs/COVERAGE.md#luxtronik), 1 open |
-| Bosch, Buderus, Junkers, Nefit, Worcester, Sieger, elm.leblanc, iVT (EMS/EMS+) | [EMS-ESP](https://github.com/emsesp/EMS-ESP32) | [`emsesp`](docs/presets/emsesp.md) | confirmed | [100 %](docs/COVERAGE.md#emsesp) |
-| Bosch, Buderus, iVT, Junkers, Nefit, Worcester, Vulcano (Home Comfort app) | [Bosch/Buderus Home Comfort](https://github.com/SoftwareSchmied/ha-bosch-buderus-heating) | [`bosch_buderus_heating`](docs/presets/bosch-buderus-home-comfort.md) | untested | [100 %](docs/COVERAGE.md#bosch_buderus_heating) |
-| Daikin Altherma, ROTEX | [ESPAltherma](https://github.com/raomin/ESPAltherma) | [`espaltherma`](docs/presets/espaltherma.md) | confirmed | [92 %](docs/COVERAGE.md#espaltherma), 1 open |
-| Daikin Altherma 4 | [Daikin Altherma 4 Modbus](https://github.com/joklee/ha_daikin_altherma4_modbus) | [`daikin_altherma4`](docs/presets/daikin-altherma4.md) | untested | [100 %](docs/COVERAGE.md#daikin_altherma4) |
-| Kronoterm | [Kronoterm](https://github.com/Favio25/Kronoterm-homeassistant) | [`kronoterm`](docs/presets/kronoterm.md) | partly | [100 %](docs/COVERAGE.md#kronoterm) |
-| Lambda EU-L | [lambda_heat_pumps](https://github.com/GuidoJeuken-6512/lambda_heat_pumps) | [`lambda`](docs/presets/lambda.md) | confirmed | [100 %](docs/COVERAGE.md#lambda) |
-| LG Therma V R290 | [ha-lg-thermav-modbus](https://github.com/cjungde/ha-lg-thermav-modbus) | [`lg_thermav`](docs/presets/lg-thermav.md) | partly | [84 %](docs/COVERAGE.md#lg_thermav), 2 open |
-| NIBE F series | [NIBE Heat Pump](https://www.home-assistant.io/integrations/nibe_heatpump/) (core) | [`nibe`](docs/presets/nibe.md) | untested | [80 %](docs/COVERAGE.md#nibe), 2 open |
-| Panasonic Aquarea | [HeishaMon](https://github.com/heishamon/HeishaMon) | [`heishamon`](docs/presets/heishamon.md) | confirmed | [92 %](docs/COVERAGE.md#heishamon), 1 open |
-| Samsung EHS | [esphome-samsung-nasa](https://github.com/Beormund/esphome-samsung-nasa) | [`samsung`](docs/presets/samsung.md) | confirmed | [100 %](docs/COVERAGE.md#samsung) |
-| Samsung EHS | [EHS Sentinel](https://github.com/echoDaveD/ehs_sentinel_hacs_integration) | [`ehs_sentinel`](docs/presets/ehs-sentinel.md) | confirmed | [100 %](docs/COVERAGE.md#ehs_sentinel) |
-| Stiebel Eltron, Tecalor with ISG | [Stiebel Eltron ISG](https://github.com/pail23/stiebel_eltron_isg_component) | [`stiebel_isg`](docs/presets/stiebel-isg.md) | partly | [100 %](docs/COVERAGE.md#stiebel_isg) |
-| Stiebel Eltron LWZ, Tecalor THZ without ISG | [THZ](https://github.com/bigbadoooff/thz) | [`thz`](docs/presets/thz.md) | confirmed | [100 %](docs/COVERAGE.md#thz) |
-| Vaillant aroTHERM | [ebusd](https://github.com/john30/ebusd) | [`ebusd`](docs/presets/ebusd.md) | confirmed | [100 %](docs/COVERAGE.md#ebusd) |
-| Vaillant aroTHERM, Saunier Duval GeniaAir | [arotherm-genia-ebusd](https://github.com/R91g/arotherm-genia-ebusd) | [`arotherm_ebusd`](docs/presets/arotherm-ebusd.md) | partly | [100 %](docs/COVERAGE.md#arotherm_ebusd) |
-| Vaillant (ebusd over TCP) | [vaillant-ebus](https://github.com/MarkBovee/vaillant-ebus) | [`vaillant_ebus`](docs/presets/vaillant-ebus.md) | untested | [100 %](docs/COVERAGE.md#vaillant_ebus) |
-| Vaillant, Saunier Duval, Bulex, Glow-worm, DemirDöküm | [myPyllant](https://github.com/signalkraft/mypyllant-component) | [`vaillant`](docs/presets/vaillant.md) | confirmed | [100 %](docs/COVERAGE.md#vaillant) |
-| Viessmann Vitocal | [ViCare](https://www.home-assistant.io/integrations/vicare/) (core) | [`vicare`](docs/presets/vicare.md) | confirmed | [76 %](docs/COVERAGE.md#vicare), 3 open |
-| Viessmann Vitocal | [Open3E](https://github.com/MojoOli/open3e-ha) | [`open3e`](docs/presets/open3e.md) | confirmed | [92 %](docs/COVERAGE.md#open3e), 1 open |
-| Wolf CHA | [wolflink](https://www.home-assistant.io/integrations/wolflink/) (core), [wolf_smartset](https://github.com/tibuntu/homeassistant-wolf-smartset) | [`wolf`](docs/presets/wolf.md) | partly | [100 %](docs/COVERAGE.md#wolf) |
+| Aira 6, 8, 12 kW | untested | [100 %](docs/COVERAGE.md#airahome) | [ha-airahome](https://github.com/Invy55/ha-airahome) | [`airahome`](docs/presets/airahome.md) |
+| Alpha Innotec, Novelan, Roth, Siemens, Elco, Buderus, Nibe, Wolf (Luxtronik controller) | partly | [93 %](docs/COVERAGE.md#luxtronik), 1 open | [Luxtronik](https://github.com/BenPru/luxtronik) | [`luxtronik`](docs/presets/luxtronik.md) |
+| Bosch, Buderus, Junkers, Nefit, Worcester, Sieger, elm.leblanc, iVT (EMS/EMS+) | confirmed | [100 %](docs/COVERAGE.md#emsesp) | [EMS-ESP](https://github.com/emsesp/EMS-ESP32) | [`emsesp`](docs/presets/emsesp.md) |
+| Bosch, Buderus, iVT, Junkers, Nefit, Worcester, Vulcano (Home Comfort app) | untested | [100 %](docs/COVERAGE.md#bosch_buderus_heating) | [Bosch/Buderus Home Comfort](https://github.com/SoftwareSchmied/ha-bosch-buderus-heating) | [`bosch_buderus_heating`](docs/presets/bosch-buderus-home-comfort.md) |
+| Daikin Altherma, ROTEX | confirmed | [92 %](docs/COVERAGE.md#espaltherma), 1 open | [ESPAltherma](https://github.com/raomin/ESPAltherma) | [`espaltherma`](docs/presets/espaltherma.md) |
+| Daikin Altherma 4 | untested | [100 %](docs/COVERAGE.md#daikin_altherma4) | [Daikin Altherma 4 Modbus](https://github.com/joklee/ha_daikin_altherma4_modbus) | [`daikin_altherma4`](docs/presets/daikin-altherma4.md) |
+| Kronoterm | partly | [100 %](docs/COVERAGE.md#kronoterm) | [Kronoterm](https://github.com/Favio25/Kronoterm-homeassistant) | [`kronoterm`](docs/presets/kronoterm.md) |
+| Lambda EU-L | confirmed | [100 %](docs/COVERAGE.md#lambda) | [lambda_heat_pumps](https://github.com/GuidoJeuken-6512/lambda_heat_pumps) | [`lambda`](docs/presets/lambda.md) |
+| LG Therma V R290 | partly | [84 %](docs/COVERAGE.md#lg_thermav), 2 open | [ha-lg-thermav-modbus](https://github.com/cjungde/ha-lg-thermav-modbus) | [`lg_thermav`](docs/presets/lg-thermav.md) |
+| NIBE F series | untested | [80 %](docs/COVERAGE.md#nibe), 2 open | [NIBE Heat Pump](https://www.home-assistant.io/integrations/nibe_heatpump/) (core) | [`nibe`](docs/presets/nibe.md) |
+| Panasonic Aquarea | confirmed | [92 %](docs/COVERAGE.md#heishamon), 1 open | [HeishaMon](https://github.com/heishamon/HeishaMon) | [`heishamon`](docs/presets/heishamon.md) |
+| Samsung EHS | confirmed | [100 %](docs/COVERAGE.md#samsung) | [esphome-samsung-nasa](https://github.com/Beormund/esphome-samsung-nasa) | [`samsung`](docs/presets/samsung.md) |
+| Samsung EHS | confirmed | [100 %](docs/COVERAGE.md#ehs_sentinel) | [EHS Sentinel](https://github.com/echoDaveD/ehs_sentinel_hacs_integration) | [`ehs_sentinel`](docs/presets/ehs-sentinel.md) |
+| Stiebel Eltron, Tecalor with ISG | partly | [100 %](docs/COVERAGE.md#stiebel_isg) | [Stiebel Eltron ISG](https://github.com/pail23/stiebel_eltron_isg_component) | [`stiebel_isg`](docs/presets/stiebel-isg.md) |
+| Stiebel Eltron LWZ, Tecalor THZ without ISG | confirmed | [100 %](docs/COVERAGE.md#thz) | [THZ](https://github.com/bigbadoooff/thz) | [`thz`](docs/presets/thz.md) |
+| Vaillant aroTHERM | confirmed | [100 %](docs/COVERAGE.md#ebusd) | [ebusd](https://github.com/john30/ebusd) | [`ebusd`](docs/presets/ebusd.md) |
+| Vaillant aroTHERM, Saunier Duval GeniaAir | partly | [100 %](docs/COVERAGE.md#arotherm_ebusd) | [arotherm-genia-ebusd](https://github.com/R91g/arotherm-genia-ebusd) | [`arotherm_ebusd`](docs/presets/arotherm-ebusd.md) |
+| Vaillant (ebusd over TCP) | untested | [100 %](docs/COVERAGE.md#vaillant_ebus) | [vaillant-ebus](https://github.com/MarkBovee/vaillant-ebus) | [`vaillant_ebus`](docs/presets/vaillant-ebus.md) |
+| Vaillant, Saunier Duval, Bulex, Glow-worm, DemirDöküm | confirmed | [100 %](docs/COVERAGE.md#vaillant) | [myPyllant](https://github.com/signalkraft/mypyllant-component) | [`vaillant`](docs/presets/vaillant.md) |
+| Viessmann Vitocal | confirmed | [76 %](docs/COVERAGE.md#vicare), 3 open | [ViCare](https://www.home-assistant.io/integrations/vicare/) (core) | [`vicare`](docs/presets/vicare.md) |
+| Viessmann Vitocal | confirmed | [92 %](docs/COVERAGE.md#open3e), 1 open | [Open3E](https://github.com/MojoOli/open3e-ha) | [`open3e`](docs/presets/open3e.md) |
+| Wolf CHA | partly | [100 %](docs/COVERAGE.md#wolf) | [wolflink](https://www.home-assistant.io/integrations/wolflink/) (core), [wolf_smartset](https://github.com/tibuntu/homeassistant-wolf-smartset) | [`wolf`](docs/presets/wolf.md) |
 
 Any other heat pump works without a preset: the editor's mapping assistant proposes mappings from its device, or you set your own `entities` ([any other heat pump](#any-other-heat-pump)).
 
