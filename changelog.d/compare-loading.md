@@ -1,1 +1,0 @@
-- The run comparison says what it is waiting for: while it loads the heating runs of the last 7 days it shows "Loading the heating runs of the last 7 days" with a small spinner instead of three dots. The spinner stops with `animations: off` and, with `animations: auto`, for reduced motion.

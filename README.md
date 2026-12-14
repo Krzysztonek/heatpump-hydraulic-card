@@ -40,6 +40,7 @@ Each entry names the brands, the preset with its setup page, the integration it 
 - **Bosch**, **Buderus**, **iVT**, **Junkers**, **Nefit**, **Worcester**, **Vulcano** heat pumps in the Bosch/Buderus app cloud (PointT, for example with an MX400 gateway; from integration 0.9.0 also the local access of K40/K40RF gateways), air and ground source: preset [`bosch_buderus_heating`](docs/presets/bosch-buderus-home-comfort.md), integration [Bosch/Buderus Home Comfort](https://github.com/SoftwareSchmied/ha-bosch-buderus-heating) (HACS, `bosch_buderus_heating`). Untested (mapping checked against a manual configuration on one installation). Coverage [100 %](docs/COVERAGE.md#bosch_buderus_heating).
 - **Vaillant** aroTHERM / aroTHERM plus (HMU) with a VWZ hydraulic station and sensoCOMFORT / multiMATIC controller: preset [`ebusd`](docs/presets/ebusd.md), integration [ebusd](https://github.com/john30/ebusd) with Home Assistant MQTT discovery. Tested on real installations (aroTHERM plus cascade with two circuits, aroTHERM plus with a buffer). Coverage [100 %](docs/COVERAGE.md#ebusd).
 - **Vaillant** aroTHERM / aroTHERM plus and **Saunier Duval** GeniaAir on the eBUS: preset [`arotherm_ebusd`](docs/presets/arotherm-ebusd.md), integration [arotherm-genia-ebusd](https://github.com/R91g/arotherm-genia-ebusd) (HACS). Untested (built from the integration source and the entity list of an aroTHERM plus VWL 55/6, #547). Coverage [100 %](docs/COVERAGE.md#arotherm_ebusd).
+- **Vaillant** heat pumps read from ebusd over TCP: preset [`vaillant_ebus`](docs/presets/vaillant-ebus.md), integration [vaillant-ebus](https://github.com/MarkBovee/vaillant-ebus) (HACS). Untested (built from the integration source and checked against the mapping and field data of a flexoTHERM with a VRC 700, #634). Coverage [100 %](docs/COVERAGE.md#vaillant_ebus).
 - **Wolf** air/water heat pumps (CHA monoblock) with a WOLF Link gateway: preset [`wolf`](docs/presets/wolf.md), integration [Wolf SmartSet Service](https://www.home-assistant.io/integrations/wolflink/) (core, `wolflink`) or [Wolf SmartSet (read/write)](https://github.com/tibuntu/homeassistant-wolf-smartset) (HACS, `wolf_smartset`). `wolf_smartset` confirmed on a real installation (CHA); `wolflink` from the entity states of the same installation. Coverage [100 %](docs/COVERAGE.md#wolf).
 - **Alpha Innotec**, **Novelan**, **Roth**, **Siemens**, **Elco**, **Buderus**, **Nibe**, **Wolf** heat pumps with a Luxtronik controller: preset [`luxtronik`](docs/presets/luxtronik.md), integration [Luxtronik](https://github.com/BenPru/luxtronik) (HACS, `luxtronik2`). Confirmed on one water-to-water installation; air and brine reports welcome. Coverage [93 %](docs/COVERAGE.md#luxtronik), 1 open.
 - **NIBE** F series (F370, F470, F730, F750 exhaust air; F1145, F1155, F1245, F1255 brine): preset [`nibe`](docs/presets/nibe.md), integration [NIBE Heat Pump](https://www.home-assistant.io/integrations/nibe_heatpump/) (core, local Modbus or NIBE gateway). F370 and F470 with their own drawing (exhaust air, condenser in the storage). Untested (built from the integration's coil lists and an F470 entity list). Coverage [80 %](docs/COVERAGE.md#nibe), 2 open.
@@ -48,6 +49,7 @@ Each entry names the brands, the preset with its setup page, the integration it 
 - **Samsung** EHS (Mono, Split, TDM) on the NASA bus: preset [`samsung`](docs/presets/samsung.md), integration [esphome-samsung-nasa](https://github.com/Beormund/esphome-samsung-nasa) (ESPHome). Tested on a real installation. Coverage [100 %](docs/COVERAGE.md#samsung).
 - **Samsung** EHS on the NASA bus with an RS485 bridge: preset [`ehs_sentinel`](docs/presets/ehs-sentinel.md), integration [EHS Sentinel](https://github.com/echoDaveD/ehs_sentinel_hacs_integration) (HACS). Tested on one installation (reporter of #403). Coverage [100 %](docs/COVERAGE.md#ehs_sentinel).
 - **Daikin** Altherma, **ROTEX** (Altherma 3, LT, EPRA, ERGA, EBLA …): preset [`espaltherma`](docs/presets/espaltherma.md), integration [ESPAltherma](https://github.com/raomin/ESPAltherma) (ESP32 on the X10A port, MQTT device discovery of the beta branch). Tested on a real installation (EPRA12EAV3, heating and hot water). Coverage [92 %](docs/COVERAGE.md#espaltherma), 1 open.
+- **Daikin** Altherma 4 over Modbus: preset [`daikin_altherma4`](docs/presets/daikin-altherma4.md), integration [Daikin Altherma 4 Modbus](https://github.com/joklee/ha_daikin_altherma4_modbus) (HACS). Untested (built from the integration source and checked against the report of an Altherma 4 with integrated tank, #622). Coverage [100 %](docs/COVERAGE.md#daikin_altherma4).
 - **Aira** (6, 8 and 12 kW): preset [`airahome`](docs/presets/airahome.md), integration [ha-airahome](https://github.com/Invy55/ha-airahome) (HACS, Bluetooth). Untested (built from the integration source and the entity list of one installation). Coverage [100 %](docs/COVERAGE.md#airahome).
 - **LG** Therma V R290 monobloc: preset [`lg_thermav`](docs/presets/lg-thermav.md), integration [ha-lg-thermav-modbus](https://github.com/cjungde/ha-lg-thermav-modbus) (HACS, Modbus). Untested (built from the integration source and checked against the entity ids of an HM071HF installation, #525). Coverage [84 %](docs/COVERAGE.md#lg_thermav), 2 open.
 - **Any other heat pump**: no preset; the editor's mapping assistant or your own `entities` ([any other heat pump](#any-other-heat-pump)).
@@ -151,15 +153,15 @@ The card follows the Home Assistant language. Built in, and how complete (genera
 | Language | Card texts | Editor |
 |---|---|---|
 | Deutsch (`de`) | 100 % | 100 % |
-| Polski (`pl`) | 85 % (34 missing) | 83 % (54 missing) |
-| Slovenčina (`sk`) | 98 % (3 missing) | 97 % (9 missing) |
-| Čeština (`cs`) | 98 % (3 missing) | 97 % (9 missing) |
-| Nederlands (`nl`) | 98 % (3 missing) | 97 % (9 missing) |
-| Lietuvių (`lt`) | 98 % (3 missing) | 97 % (9 missing) |
-| Türkçe (`tr`) | 99 % (1 missing) | 100 % |
-| Slovenščina (`sl`) | 93 % (15 missing) | 92 % (24 missing) |
-| Magyar (`hu`) | 98 % (3 missing) | 97 % (9 missing) |
-| 日本語 (`ja`) | 98 % (3 missing) | 97 % (9 missing) |
+| Polski (`pl`) | 85 % (35 missing) | 83 % (54 missing) |
+| Slovenčina (`sk`) | 99 % (1 missing) | 100 % |
+| Čeština (`cs`) | 99 % (1 missing) | 100 % |
+| Nederlands (`nl`) | 99 % (1 missing) | 100 % |
+| Lietuvių (`lt`) | 99 % (1 missing) | 100 % |
+| Türkçe (`tr`) | 99 % (2 missing) | 100 % |
+| Slovenščina (`sl`) | 93 % (16 missing) | 92 % (24 missing) |
+| Magyar (`hu`) | 98 % (4 missing) | 97 % (9 missing) |
+| 日本語 (`ja`) | 98 % (4 missing) | 97 % (9 missing) |
 <!-- /coverage:languages -->
 
 Your own wording or another language with `texts` ([custom texts](docs/CONFIGURATION.md#custom-texts-and-languages)); a new built-in language for everybody, editor included: [docs/TRANSLATING.md](docs/TRANSLATING.md).

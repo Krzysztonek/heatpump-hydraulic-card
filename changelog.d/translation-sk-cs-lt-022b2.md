@@ -1,2 +1,0 @@
-- Slovak and Czech complete for 0.22.0-beta.2: the hydraulic separator, the parallel boiler with its switch points, further room temperatures and the run comparison over days, by Havinko1991 (#101).
-- Lithuanian complete for 0.22.0-beta.2, the same 12 texts, by Egidijus-hub (#635).

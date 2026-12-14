@@ -35,10 +35,12 @@ The percentage says how complete a preset is, not how well it was tested: see th
 | [`stiebel_isg`](#stiebel_isg) | 100 % | – | `heat`, `hc_return` | 17 of 49 | 9 of 32 | yes | yes | – |
 | [`thz`](#thz) | 100 % | – | `dhw_top` | 18 of 49 | 8 of 32 | yes | yes | – |
 | [`ebusd`](#ebusd) | 100 % | – | `hc_return` | 20 of 49 | 8 of 32 | yes | – | – |
-| [`arotherm_ebusd`](#arotherm_ebusd) | 100 % | – | `hc_return` | 25 of 49 | 11 of 32 | yes | – | – |
+| [`vaillant_ebus`](#vaillant_ebus) | 100 % | – | `hc_return` | 23 of 49 | 7 of 32 | yes | yes | – |
+| [`arotherm_ebusd`](#arotherm_ebusd) | 100 % | – | `hc_return` | 27 of 49 | 20 of 32 | yes | yes | – |
 | [`samsung`](#samsung) | 100 % | – | `hc_return`, `hc_pump` | 11 of 49 | 4 of 32 | yes | – | – |
 | [`ehs_sentinel`](#ehs_sentinel) | 100 % | – | `hc_flow`, `hc_return`, `hc_pump` | 17 of 49 | 12 of 32 | yes | – | – |
 | [`espaltherma`](#espaltherma) | 92 % | `hc_pump` | `hc_flow`, `hc_return` | 14 of 49 | 9 of 32 | yes | – | – |
+| [`daikin_altherma4`](#daikin_altherma4) | 100 % | – | `hc_return`, `hc_pump` | 12 of 49 | 0 of 32 | yes | yes | – |
 | [`nibe`](#nibe) | 80 % | `hc_return`, `hc_pump` | `power`, `heat`, `volume`, `dhw_target`, `hc_flow` | 9 of 49 | 0 of 32 | yes | – | – |
 
 ## Languages
@@ -48,15 +50,15 @@ English is the reference. A text without a translation shows in English.
 | Language | Card texts | Editor |
 |---|---|---|
 | Deutsch (`de`) | 100 % | 100 % |
-| Polski (`pl`) | 85 % (34 missing) | 83 % (54 missing) |
-| Slovenčina (`sk`) | 98 % (3 missing) | 97 % (9 missing) |
-| Čeština (`cs`) | 98 % (3 missing) | 97 % (9 missing) |
-| Nederlands (`nl`) | 98 % (3 missing) | 97 % (9 missing) |
-| Lietuvių (`lt`) | 98 % (3 missing) | 97 % (9 missing) |
-| Türkçe (`tr`) | 99 % (1 missing) | 100 % |
-| Slovenščina (`sl`) | 93 % (15 missing) | 92 % (24 missing) |
-| Magyar (`hu`) | 98 % (3 missing) | 97 % (9 missing) |
-| 日本語 (`ja`) | 98 % (3 missing) | 97 % (9 missing) |
+| Polski (`pl`) | 85 % (35 missing) | 83 % (54 missing) |
+| Slovenčina (`sk`) | 99 % (1 missing) | 100 % |
+| Čeština (`cs`) | 99 % (1 missing) | 100 % |
+| Nederlands (`nl`) | 99 % (1 missing) | 100 % |
+| Lietuvių (`lt`) | 99 % (1 missing) | 100 % |
+| Türkçe (`tr`) | 99 % (2 missing) | 100 % |
+| Slovenščina (`sl`) | 93 % (16 missing) | 92 % (24 missing) |
+| Magyar (`hu`) | 98 % (4 missing) | 97 % (9 missing) |
+| 日本語 (`ja`) | 98 % (4 missing) | 97 % (9 missing) |
 
 ## Details per preset
 
@@ -304,16 +306,57 @@ Not mapped:
 
 - `hc_return`: The controller reports a desired return temperature per circuit, no measured one; VR 70 / VR 71 sensors depend on the hydraulic scheme.
 
+### vaillant_ebus
+
+Vaillant flexoTHERM / aroTHERM (vaillant-ebus). Core fields 100 %, stat tiles: `env_energy`, `energy_heating`, `energy_dhw`, `energy_cooling`, `starts`, `hours`, `hours_per_start`.
+
+| Area | Mapped | Shown without its own entity | Not mapped, with reason | Open |
+|---|---|---|---|---|
+| Heat pump | **`mode`**, **`compressor`**, `fan_speed`, `defrost`, **`power`**, **`heat`**, **`flow`**, **`return`**, **`volume`**, `source_in`, `source_out`, `brine_pressure`, `system_pressure`, **`outdoor`**, `heater` | **`valve`** | `status`, `source_volume`, `pv_boost` | – |
+| Tanks | **`dhw_top`**, `dhw_bottom`, **`dhw_target`**, `dhw_mode` | – | `dhw_middle`, `circulation`, `dhw_heater`, `buffer_top`, `buffer_middle`, `buffer_bottom`, `buffer_mode`, `buffer_heater`, `solar_collector`, `solar_pump` | – |
+| Heating circuit | **`hc_flow`**, `hc_setpoint`, **`hc_pump`**, **`room`**, `room_target` | – | **`hc_return`**, `hc_mode`, `hc_volume`, `hc_curve_offset`, `hc_mixer`, `program` | – |
+| Details | `hours`, `starts_total`, `env_energy`, `compressor_speed`, `evap_temp`, `suction_temp`, `hot_gas`, `liquid_temp`, `low_pressure`, `high_pressure`, `eev`, `subcooling` | – | `aux_hours`, `energy_total`, `heat_total`, `cond_temp`, `superheat`, `cutout_high_pressure`, `cutout_low_pressure`, `cutout_temperature` | – |
+
+Not mapped:
+
+- `status`: No sub-state text beside the derived Energy Manager State.
+- `source_volume`: No source flow rate register.
+- `pv_boost`: No PV or SG Ready input.
+- `hc_return`: The controller reports no return temperature per circuit.
+- `hc_mode`: Status (HC n) has no documented state texts.
+- `hc_volume`: No flow rate per circuit.
+- `hc_curve_offset`: The heat curve is a setting (number), not an offset of the flow target.
+- `hc_mixer`: Mixer Movement (HC n) read 0 in every sample of a month on a mixed circuit (#634); left out until it is seen to move.
+- `program`: No holiday or party state as a sensor.
+- `dhw_middle`: The tank has a top and a bottom sensor at most.
+- `dhw_heater`: No heater rod in the tank.
+- `buffer_top`: No buffer sensor of its own; buffer sensors of a VR 70 depend on the wiring.
+- `buffer_middle`: No buffer sensor of its own.
+- `buffer_bottom`: No buffer sensor of its own.
+- `buffer_mode`: No buffer state.
+- `buffer_heater`: No heater rod in a buffer.
+- `solar_collector`: No solar collector temperature as a sensor of its own.
+- `solar_pump`: No solar pump state.
+- `aux_hours`: The backup heater counts hours for hot water only.
+- `energy_total`: Electricity is counted per use (heating, hot water, cooling); the stat tiles read each.
+- `heat_total`: No heat counter; the controller's Yield Total is the environmental yield only.
+- `cond_temp`: No condensation temperature register.
+- `superheat`: No superheat register.
+- `cutout_high_pressure`: No cut-out counters.
+- `cutout_low_pressure`: No cut-out counters.
+- `cutout_temperature`: No cut-out counters.
+- `circulation`: Circulation Pump (StatusCirPump) does not say which pump it is, the building circuit or the hot-water circulation.
+
 ### arotherm_ebusd
 
-Vaillant aroTHERM / Saunier Duval GeniaAir (arotherm-genia-ebusd). Core fields 100 %, stat tiles: `cop_heating`, `cop_dhw`, `energy`, `energy_heating`, `energy_dhw`, `heat_heating`, `heat_dhw`, `heat_cooling`, `starts`, `hours`, `hours_per_start`.
+Vaillant aroTHERM / Saunier Duval GeniaAir (arotherm-genia-ebusd). Core fields 100 %, stat tiles: `cop_heating`, `cop_dhw`, `cop_cooling`, `energy`, `energy_heating`, `energy_dhw`, `energy_cooling`, `energy_aux`, `heat_heating`, `heat_dhw`, `heat_cooling`, `starts`, `cycles_heating`, `cycles_dhw`, `cycles_cooling`, `hours`, `hours_heating`, `hours_dhw`, `hours_per_start`, `solar_thermal`.
 
 | Area | Mapped | Shown without its own entity | Not mapped, with reason | Open |
 |---|---|---|---|---|
 | Heat pump | **`mode`**, **`compressor`**, `fan_speed`, `defrost`, **`power`**, **`heat`**, **`flow`**, **`return`**, **`volume`**, `source_in`, `system_pressure`, **`outdoor`**, `heater` | **`valve`** | – | `status`, `source_volume`, `source_out`, `brine_pressure`, `pv_boost` |
 | Tanks | **`dhw_top`**, **`dhw_target`**, `dhw_mode`, `circulation`, `solar_collector`, `solar_pump` | – | `dhw_bottom`, `buffer_top` | `dhw_middle`, `dhw_heater`, `buffer_middle`, `buffer_bottom`, `buffer_mode`, `buffer_heater` |
-| Heating circuit | **`hc_flow`**, `hc_setpoint`, **`hc_pump`**, **`room`**, `room_target` | `hc_mixer` | **`hc_return`** | `hc_mode`, `hc_volume`, `hc_curve_offset`, `program` |
-| Details | `hours`, `starts_total`, `aux_hours`, `energy_total`, `compressor_speed`, `evap_temp`, `cond_temp`, `suction_temp`, `hot_gas`, `high_pressure`, `eev`, `superheat`, `subcooling` | – | `env_energy`, `heat_total` | `liquid_temp`, `low_pressure`, `cutout_high_pressure`, `cutout_low_pressure`, `cutout_temperature` |
+| Heating circuit | **`hc_flow`**, `hc_setpoint`, **`hc_pump`**, **`room`**, `room_target`, `program` | `hc_mixer` | **`hc_return`** | `hc_mode`, `hc_volume`, `hc_curve_offset` |
+| Details | `hours`, `starts_total`, `aux_hours`, `energy_total`, `compressor_speed`, `evap_temp`, `cond_temp`, `suction_temp`, `hot_gas`, `liquid_temp`, `high_pressure`, `eev`, `superheat`, `subcooling` | – | `env_energy`, `heat_total` | `low_pressure`, `cutout_high_pressure`, `cutout_low_pressure`, `cutout_temperature` |
 
 Not mapped:
 
@@ -373,6 +416,59 @@ Not mapped:
 
 - `hc_flow`: ESPAltherma reports the leaving water of the heat pump, no flow per circuit.
 - `hc_return`: ESPAltherma reports the inlet water of the heat pump, no return per circuit.
+
+### daikin_altherma4
+
+Daikin Altherma 4 (ha_daikin_altherma4_modbus). Core fields 100 %, stat tiles: –.
+
+| Area | Mapped | Shown without its own entity | Not mapped, with reason | Open |
+|---|---|---|---|---|
+| Heat pump | **`mode`**, **`compressor`**, `defrost`, **`power`**, **`heat`**, **`flow`**, **`return`**, **`volume`**, `system_pressure`, **`outdoor`**, **`valve`**, `heater` | – | `status`, `fan_speed`, `source_volume`, `source_in`, `source_out`, `brine_pressure`, `pv_boost` | – |
+| Tanks | **`dhw_top`**, `dhw_middle`, `dhw_bottom`, **`dhw_target`**, `dhw_mode`, `dhw_heater` | – | `circulation`, `buffer_top`, `buffer_middle`, `buffer_bottom`, `buffer_mode`, `buffer_heater`, `solar_collector`, `solar_pump` | – |
+| Heating circuit | **`hc_flow`**, `hc_setpoint`, `hc_curve_offset`, `hc_mixer`, **`room`**, `program` | – | **`hc_return`**, `hc_mode`, **`hc_pump`**, `hc_volume`, `room_target` | – |
+| Details | `liquid_temp` | – | `hours`, `starts_total`, `aux_hours`, `energy_total`, `env_energy`, `heat_total`, `compressor_speed`, `evap_temp`, `cond_temp`, `suction_temp`, `hot_gas`, `low_pressure`, `high_pressure`, `eev`, `superheat`, `subcooling`, `cutout_high_pressure`, `cutout_low_pressure`, `cutout_temperature` | – |
+
+Not mapped:
+
+- `status`: No sub-state text; Active operation state (normal, maintenance, restart_pending) is about the controller, not the heat pump.
+- `fan_speed`: No fan register.
+- `source_volume`: Air source: no source flow.
+- `source_in`: No air inlet register.
+- `source_out`: No air outlet register.
+- `brine_pressure`: Air source only.
+- `pv_boost`: Demand response mode (input 65) is the SG Ready state; there is no separate PV boost.
+- `hc_return`: No return temperature per zone.
+- `hc_pump`: Main zone running and the PWM of the mixing kit pumps are a demand and a speed, not the pump state.
+- `hc_mode`: No operating state per zone.
+- `hc_volume`: No flow rate per zone.
+- `room_target`: Two holding registers (6 and 76) carry the same name, Room thermostat control Heating setpoint Main; which one the unit uses is not known yet.
+- `circulation`: No hot-water circulation pump register.
+- `buffer_top`: No buffer register.
+- `buffer_middle`: No buffer register.
+- `buffer_bottom`: No buffer register.
+- `buffer_mode`: No buffer register.
+- `buffer_heater`: No buffer register.
+- `solar_collector`: No solar register.
+- `solar_pump`: No solar register.
+- `hours`: No operating hours register.
+- `starts_total`: No start counter.
+- `aux_hours`: No backup heater hours.
+- `energy_total`: No energy counter; Heat pump power consumption is the power of this moment.
+- `env_energy`: No energy counter.
+- `heat_total`: No energy counter.
+- `compressor_speed`: No compressor frequency register.
+- `evap_temp`: No refrigerant register besides the liquid temperature.
+- `cond_temp`: No condensation temperature; the liquid refrigerant temperature is mapped as liquid_temp.
+- `suction_temp`: No refrigerant register besides the liquid temperature.
+- `hot_gas`: No refrigerant register besides the liquid temperature.
+- `low_pressure`: No refrigerant pressure register.
+- `high_pressure`: No refrigerant pressure register.
+- `eev`: No expansion valve register.
+- `superheat`: No refrigerant register besides the liquid temperature.
+- `subcooling`: No refrigerant register besides the liquid temperature.
+- `cutout_high_pressure`: No cut-out counters.
+- `cutout_low_pressure`: No cut-out counters.
+- `cutout_temperature`: No cut-out counters.
 
 ### nibe
 

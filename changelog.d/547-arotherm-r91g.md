@@ -1,1 +1,0 @@
-- aroTHERM via arotherm-genia-ebusd: the condenser outlet, the one-time hot-water charge and the away mode, tiles for cooling electricity and EER, the backup heater's energy and the hours and starts per use, the VR 71 error and quick controls for the zone and hot-water mode, from the audit of the integration's maintainer R91g (#547).

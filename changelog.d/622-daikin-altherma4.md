@@ -1,1 +1,0 @@
-- New preset `daikin_altherma4` for the HACS integration ha_daikin_altherma4_modbus (Daikin Altherma 4 over Modbus): unit operation mode with hot water, compressor, defrost, DHW running as the valve, power and heat, tank with three sensors, main and additional zone, SG Ready and the abnormality as error (#622, report and answers by fwPunsher).
