@@ -1,5 +1,7 @@
 # Luxtronik preset (Alpha Innotec, Novelan, Roth, Siemens, Elco, Buderus, Nibe, Wolf)
 
+**Status: partly confirmed.** On one water-to-water installation; air and brine units from the integration source, reports welcome. Back to the [README](../../README.md#supported-heat-pumps).
+
 Source: the [Luxtronik integration](https://github.com/BenPru/luxtronik) (HACS, domain `luxtronik2`, MIT), version 2026.10.18. It is built on [Bouni/luxtronik](https://github.com/Bouni/luxtronik), which can run side by side. The preset is confirmed on one real water-to-water installation with a combined storage and fresh-water station ([#75](https://github.com/Sturmi77/heatpump-hydraulic-card/issues/75), #208). Reports from air units (including the Hybrox drawing) and brine installations are still welcome.
 
 The integration sets the translation key of every entity to its `SensorKey` value, so the preset finds entities through the entity registry (platform `luxtronik2`). Entity ids (`sensor.luxtronik2_flow_in_temperature` with the default prefix) and the Home Assistant language do not matter.

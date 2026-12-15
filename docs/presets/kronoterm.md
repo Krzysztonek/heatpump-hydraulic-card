@@ -1,5 +1,7 @@
 # Kronoterm preset (ADAPT, ETERA, VERSI, WPLV …)
 
+**Status: partly confirmed.** The Cloud API on a real installation; Modbus from the integration source. Back to the [README](../../README.md#supported-heat-pumps).
+
 Source: the [Kronoterm integration](https://github.com/Favio25/Kronoterm-homeassistant) (HACS, domain `kronoterm`), connected through the Kronoterm Cloud API or locally through Modbus. The preset was built on version 1.7.2 and checked against 1.7.3 (`upstream/kronoterm.json`). The integration sets a translation key on every entity, so the preset finds entities through the entity registry (platform `kronoterm`); entity ids and the Home Assistant language do not matter. Where Cloud and Modbus name a value differently, both names are candidates. The Cloud API mapping is confirmed on a real installation (see Evidence); the Modbus names come from the integration's register map and are not yet confirmed on hardware.
 
 ## Setup

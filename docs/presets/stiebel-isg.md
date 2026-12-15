@@ -1,5 +1,7 @@
 # Stiebel Eltron ISG preset (WPM 3, WPM 3i, WPMsystem, LWZ; Tecalor)
 
+**Status: partly confirmed.** On a WPMsystem; WPM 3, WPM 3i and LWZ from the integration source. Back to the [README](../../README.md#supported-heat-pumps).
+
 Source: the [Stiebel Eltron ISG integration](https://github.com/pail23/stiebel_eltron_isg_component) (HACS, domain `stiebel_eltron_isg`, MIT), release 2026.9, which talks Modbus TCP to the Internet Service Gateway. The preset is derived from the integration source (`const.py`, `sensor.py`, `binary_sensor.py`, `select.py`, `number.py`, `strings.json`) and from the entity list in [#69](https://github.com/Sturmi77/heatpump-hydraulic-card/issues/69). It is **confirmed on a WPMsystem** (diagnostic report and screenshot with card 0.13.1 in #69, see Evidence); WPM 3, WPM 3i and the LWZ family follow the source only. The core Home Assistant integration `stiebel_eltron` (a climate entity only) is not covered.
 
 The integration sets the translation key of every entity to its key (`flow_temperature_wp1`, `compressor_on` …), so the preset finds entities through the entity registry (platform `stiebel_eltron_isg`). Entity ids and the Home Assistant language do not matter: a French Home Assistant calls the heat pump flow `sensor.stiebel_eltron_wpmsystem_temperature_de_depart_pac1`, and the preset finds it all the same.

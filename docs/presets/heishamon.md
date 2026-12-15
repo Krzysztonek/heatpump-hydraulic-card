@@ -1,5 +1,7 @@
 # HeishaMon preset (Panasonic Aquarea)
 
+**Status: confirmed.** On a real installation ([HeishaMon discussion #1025](https://github.com/heishamon/HeishaMon/discussions/1025)). Back to the [README](../../README.md#supported-heat-pumps).
+
 Source: [HeishaMon](https://github.com/heishamon/HeishaMon) firmware and the [heishamon-homeassistant](https://github.com/kamaradclimber/heishamon-homeassistant) integration. Entity ids follow the MQTT topics (`sensor.<prefix>_main_main_outlet_temp`, …); the prefix is detected automatically.
 
 ## Setup

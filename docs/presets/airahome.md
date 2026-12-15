@@ -2,6 +2,8 @@
 
 Preset `airahome`. Back to the [README](../../README.md#supported-heat-pumps).
 
+**Status: untested.** Built from the integration source and the entity list of a 6 kW installation (#417).
+
 ## Setup
 
 ```yaml
