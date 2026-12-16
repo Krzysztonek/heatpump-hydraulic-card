@@ -5013,7 +5013,14 @@ class HeatpumpFlowCard extends HTMLElement {
   // The heat source the card draws: the configuration, else the kind the preset reads from the installation, else air (as _sourceType).
   static _sourceTypeOf(config, hass, entities) {
     if (config?.source_type) return config.source_type;
-    return HeatpumpFlowCard._defaultsOf(config, hass, entities).source_type || 'air';
+    return HeatpumpFlowCard._defaultsOf(config, hass, entities).source_type
+      || HeatpumpFlowCard._presetSource(HFC_PRESETS[config?.preset], entities, hass) || 'air';
+  }
+  // The source a preset's source_type(entities, hass) reads from the installation. The card picker wrote it into the new card
+  // only; a card configured by hand with just the preset stayed on air (flexoTHERM with vaillant_ebus, #634).
+  static _presetSource(preset, entities, hass) {
+    if (typeof preset?.source_type !== 'function' || !hass) return undefined;
+    try { return preset.source_type(entities || {}, hass) || undefined; } catch (err) { return undefined; }
   }
 
   // Form schema. With a config, circuit fields and groups are limited to hc_count.
@@ -7705,6 +7712,13 @@ class HeatpumpFlowCard extends HTMLElement {
     // A start or hour counter that the integration reports as a measurement (myPyllant On/Off Cycles, #1) has no "change" in the
     // statistics, but its hourly minimum and maximum: since it only counts up, maximum − minimum over the period is its rise.
     if (total && HFC_STAT_PERIODS[period] && stateClass === 'measurement' && ['count', 'hours'].includes(def.kind)) return { stat: total, range: true };
+    // Electricity without a counter of its own (vaillant_ebus counts per use only, #634): the sum of heating, hot water and cooling,
+    // when every one of them that the installation reports has this period. An own tile source for it (also "none") is kept as it is.
+    if (key === 'energy' && !legacy && !Object.values(map).some(Boolean) && !Object.hasOwn(this._config.tile_sources || {}, 'energy')) {
+      const keys = ['energy_heating', 'energy_dhw', 'energy_cooling'].filter((k) => Object.values(this._tileMap[k] || {}).some((id) => id && this._hass.states[id]));
+      const parts = keys.map((k) => this._tileSource(k, period));
+      if (keys.length > 1 && parts.every(Boolean)) return { sum: parts };
+    }
     if (def.ratio) {
       const parts = def.ratio.map((k) => [this._tileSource(k, period), HFC_TILES[k].kind]);
       if (parts.every(([s]) => s)) return { ratio: parts };
@@ -8027,6 +8041,7 @@ class HeatpumpFlowCard extends HTMLElement {
     if (src.id) return this._tileRead(src.id, kind, period);
     if (src.stat) return this._statChange(src.stat, kind, period, !!src.range);
     if (src.history) return this._historyCount(src, period);
+    if (src.sum) { const v = src.sum.map((s) => this._srcValue(s, kind, period)); return v.every(Number.isFinite) ? v.reduce((a, b) => a + b, 0) : NaN; }
     if (this._rolling(src)) return this._rollingValue(src, kind, period);
     if (src.ratio) { const [a, b] = src.ratio.map(([s, k]) => this._srcValue(s, k, period)); return b > 0 && a >= 0 ? a / b : NaN; }
     if (src.envCop) {
@@ -8043,6 +8058,7 @@ class HeatpumpFlowCard extends HTMLElement {
     if (src.history) return src.counter || this._e.defrost;
     if (src.ratio) return this._tileEntity(src.ratio[0][0], period);
     if (src.envCop) return this._tileEntity(src.envCop[0], period);
+    if (src.sum) return this._tileEntity(src.sum[0], period);
     if (src.classes) return this._tileMap.load_class1;
     if (src.share) return this._e.pv_boost;
     if (src.run) { const ids = this._timelineIds(); return ids?.cycle || ids?.comp || ids?.mode || ids?.sig?.[0] || ''; }
@@ -8836,7 +8852,10 @@ class HeatpumpFlowCard extends HTMLElement {
   }
 
   // The heat source: the configuration, else the kind a preset reads from the installation (Home Comfort), else air.
-  get _sourceType() { return this._config?.source_type || this._presetDefaults().source_type || 'air'; }
+  get _sourceType() {
+    return this._config?.source_type || this._presetDefaults().source_type
+      || HeatpumpFlowCard._presetSource(this._preset ?? HFC_PRESETS[this._config?.preset], this._e, this._hass) || 'air';
+  }
   // Name near a pump: the configured name (a model, a terminal such as MA1); without one the pump stays unnamed. The circuit pump's
   // name stands below the circuit flow label and ends before a mixer's bypass; the circulation pump's below the house.
   _pumpName(key, x, y, anchor = 'middle', fit = 100, layout = '') {

@@ -1877,6 +1877,30 @@
     check(C._resolve({ preset: 'vaillant_ebus' }, hass()).entities.dhw_top === 'sensor.hmu_hot_water_temperature', 'vaillant-ebus: the tank appears once its sensor reads');
     check(HFC_PRESETS.vaillant_ebus.mode_map.Heating === 'heating' && HFC_PRESETS.vaillant_ebus.mode_map.Standby === 'idle'
       && HFC_PRESETS.vaillant_ebus.mode_map.DHW === 'dhw' && HFC_PRESETS.vaillant_ebus.error_ok.includes('none'), 'vaillant-ebus: the derived states and "none" as no error');
+    // A card configured by hand with only the preset takes the preset's source type, not air; an own source_type still wins.
+    const rs = C._resolve({ preset: 'vaillant_ebus' }, hass());
+    const own = Object.assign(Object.create(C.prototype), { _config: { preset: 'vaillant_ebus' }, _hass: hass(), _e: rs.entities });
+    check(C._sourceTypeOf({ preset: 'vaillant_ebus' }, hass(), rs.entities) === 'brine' && own._sourceType === 'brine'
+      && C._sourceTypeOf({ preset: 'vaillant_ebus', source_type: 'air' }, hass(), rs.entities) === 'air',
+    `#634: preset: vaillant_ebus alone draws the flexoTHERM as brine, source_type: air still wins (${C._sourceTypeOf({ preset: 'vaillant_ebus' }, hass(), rs.entities)} / ${own._sourceType})`);
+    check(C._sourceTypeOf({ preset: 'vaillant_ebus' }, hassOf(Object.fromEntries(Object.entries(states).filter(([id]) => !/source_(temp_output|pressure)/.test(id))), registry),
+      C._resolve({ preset: 'vaillant_ebus' }, hassOf(Object.fromEntries(Object.entries(states).filter(([id]) => !/source_(temp_output|pressure)/.test(id))), registry)).entities) === 'air',
+    '#634: without source outlet and source pressure (aroTHERM) the preset stays air');
+    // No electricity counter of its own: the electricity tile is the sum of heating, hot water and cooling where they are reported.
+    add('sensor.hmu_dhw_electricity_total', 'dhw_electricity_total', '5120000', 'Wh');
+    ['sensor.hmu_heating_electricity_total', 'sensor.hmu_dhw_electricity_total'].forEach((id) => { states[id].attributes.state_class = 'total_increasing'; });
+    const tileProbe = (config) => {
+      const rr = C._resolve(config, hass());
+      return Object.assign(Object.create(C.prototype), { _config: config, _hass: hass(), _e: rr.entities, _sums: rr.sums, _tileMap: rr.tiles,
+        _statChange: (id) => ({ 'sensor.hmu_heating_electricity_total': 3.2, 'sensor.hmu_dhw_electricity_total': 1.1 })[id] ?? NaN });
+    };
+    const tp = tileProbe({ preset: 'vaillant_ebus' }); const sum = tp._tileSource('energy', 'today');
+    check(JSON.stringify(sum?.sum?.map((x) => x.stat)) === JSON.stringify(['sensor.hmu_heating_electricity_total', 'sensor.hmu_dhw_electricity_total'])
+      && Math.abs(tp._srcValue(sum, 'energy', 'today') - 4.3) < 1e-9 && tp._tileEntity(sum, 'today') === 'sensor.hmu_heating_electricity_total',
+    `#634: electricity today is heating plus hot water, the tile opens the heating counter (${JSON.stringify(sum)})`);
+    check(!tileProbe({ preset: 'vaillant_ebus', tile_sources: { energy: 'none' } })._tileSource('energy', 'today'), '#634: tile_sources energy: none keeps the electricity tile away');
+    states['sensor.hmu_dhw_electricity_total'].state = 'unavailable'; delete states['sensor.hmu_dhw_electricity_total'];
+    check(!tileProbe({ preset: 'vaillant_ebus' })._tileSource('energy', 'today'), '#634: a single per-use counter is no total electricity');
   }
   {
     // #547: aroTHERM plus VWL 55/6 with arotherm-genia-ebusd, rmalbrecht's entity ids (German names) while heating. Entities by
