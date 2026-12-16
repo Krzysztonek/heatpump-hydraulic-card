@@ -2,6 +2,8 @@
 
 Preset `daikin_altherma4`. Back to the [README](../../README.md#supported-heat-pumps).
 
+**Status: untested.** Built from the integration source and checked against the report of an Altherma 4 with integrated tank (#622).
+
 ## Setup
 
 ```yaml

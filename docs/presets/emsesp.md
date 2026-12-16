@@ -2,6 +2,8 @@
 
 Preset `emsesp`. Back to the [README](../../README.md#supported-heat-pumps).
 
+**Status: confirmed.** On a Buderus Logatherm WLW186i (#220).
+
 Confirmed on a real Buderus Logatherm WLW186i-5 TP70 installation with an EMS-ESP BBQKees gateway (#220). Other EMS/EMS+ heat-pump models remain welcome test coverage.
 
 ## Setup

@@ -1,5 +1,7 @@
 # Wolf preset (CHA and other Wolf heat pumps with a compressor status)
 
+**Status: partly confirmed.** `wolf_smartset` on a CHA; `wolflink` from the entity states of the same installation. Back to the [README](../../README.md#supported-heat-pumps).
+
 One preset, `wolf`, serves two integrations:
 
 - the core [Wolf SmartSet Service](https://www.home-assistant.io/integrations/wolflink/) integration (`wolflink`), read-only, built on [wolf-comm](https://github.com/janrothkegel/wolf-comm);

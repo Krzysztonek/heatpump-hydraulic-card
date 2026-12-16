@@ -2,6 +2,8 @@
 
 Preset `arotherm_ebusd`. Back to the [README](../../README.md#supported-heat-pumps).
 
+**Status: partly confirmed.** Checked by the integration's maintainer on a Saunier Duval GeniaAir Max ES 15; the aroTHERM plus VWL 55/6 of #547 has not confirmed it yet.
+
 ## Setup
 
 ```yaml
@@ -13,7 +15,7 @@ For Vaillant aroTHERM / aroTHERM plus and Saunier Duval GeniaAir with the HACS i
 
 This is a different integration from ebusd's own MQTT discovery. For that one, use [`preset: ebusd`](ebusd.md).
 
-The preset is built from the integration source (after v1.4.1) and the entity list of an aroTHERM plus VWL 55/6 with a sensoCOMFORT (#547). It is not marked as tested until that installation confirms it. The integration's maintainer checked it on a Saunier Duval GeniaAir Max ES 15 with a HPIM 7 and a MiPro Sense and added the mappings of the one-time charge, the away mode, the cooling and aux counters, hours and starts per use and the controls (#547).
+The preset is built from the integration source (after v1.4.1) and the entity list of an aroTHERM plus VWL 55/6 with a sensoCOMFORT (#547). That installation has not confirmed it yet. The integration's maintainer checked it on a Saunier Duval GeniaAir Max ES 15 with a HPIM 7 and a MiPro Sense and added the mappings of the one-time charge, the away mode, the cooling and aux counters, hours and starts per use and the controls (#547).
 
 What you get:
 - the outdoor unit's status code (`hmu_status_code`) as the mode, with the same texts as ebusd's `RunDataStatuscode`: compressor and immersion heater phases for heating, hot water and cooling, defrost (`deicing_active`), frost protection, air purging, blocked states. The controller's operating state (`standby`, `heating`, `cooling`, `dhw`) is the fallback. Fault codes such as `fan1_blocked` show as text.

@@ -2,6 +2,8 @@
 
 Preset `espaltherma`. Back to the [README](../../README.md#supported-heat-pumps).
 
+**Status: confirmed.** On an EPRA12EAV3, heating and hot water (#254).
+
 ## Setup
 
 ```yaml

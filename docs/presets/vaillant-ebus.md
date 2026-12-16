@@ -2,6 +2,8 @@
 
 Preset `vaillant_ebus`. Back to the [README](../../README.md#supported-heat-pumps).
 
+**Status: untested.** Built from the integration source and checked against the mapping and field data of a flexoTHERM with a VRC 700 (#634).
+
 ## Setup
 
 ```yaml
@@ -19,11 +21,11 @@ What you get:
 - the operating state the integration derives (`Heating`, `DHW`, `Cooling`, `Standby`, `Defrost`) as the mode, the pump state of the HMU as running, defrost
 - the compressor power (kW) as power; heat is the yield from the environment (`Thermal Output`) plus the compressor power, as in the ebusd preset (#338)
 - flow and return, the building circuit flow, the water pressure as system pressure
-- brine in and out and the source pressure on a brine or water unit (the card proposes `source_type: brine`); the air inlet on an air unit
+- brine in and out and the source pressure on a brine or water unit, drawn as brine-to-water also with only `preset: vaillant_ebus` in YAML (#634); the air inlet on an air unit
 - circuits 1 to n: flow temperature, flow target, circuit pump, room target of the zone; room temperature of zone 1
 - the hot-water tank (top and bottom), its target and mode, once its sensor reads a temperature
 - operating hours, compressor starts, the environmental yield, fans, compressor speed, the refrigerant circuit (evaporation, suction, hot gas, liquid, high and low pressure, valve position, subcooling) where the unit reports them
-- stat tiles: electricity for heating, hot water and cooling (today and total), starts and hours
+- stat tiles: electricity for heating, hot water and cooling (today and total), their sum as the electricity tile (the integration has no total counter, #634), starts and hours
 - the current error (`none` is no error) and the trouble code sensor as the error chip
 - quick controls: the operation mode of the zone and the hot-water mode
 

@@ -1,5 +1,7 @@
 # Bosch/Buderus Home Comfort
 
+**Status: untested.** The mapping is checked against a manual configuration on one installation; the iCom part with synthetic data only. Back to the [README](../../README.md#supported-heat-pumps).
+
 This preset is for the [Bosch/Buderus Home Comfort integration](https://github.com/SoftwareSchmied/ha-bosch-buderus-heating), domain `bosch_buderus_heating`. It covers the PointT cloud, the local access that integration 0.9.0 added (K40/K40RF gateways, read-only), and both together. It is separate from the EMS-ESP MQTT preset.
 
 ```yaml

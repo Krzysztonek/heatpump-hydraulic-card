@@ -2,6 +2,8 @@
 
 Preset `lambda`. Back to the [README](../../README.md#supported-heat-pumps).
 
+**Status: confirmed.** On the maintainer's installation.
+
 ## Setup
 
 ```yaml

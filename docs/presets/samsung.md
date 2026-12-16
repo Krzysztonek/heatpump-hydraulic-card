@@ -2,6 +2,8 @@
 
 Preset `samsung`. Back to the [README](../../README.md#supported-heat-pumps).
 
+**Status: confirmed.** On a real installation.
+
 ## Setup
 
 ```yaml
