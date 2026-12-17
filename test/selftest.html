@@ -10323,6 +10323,51 @@
       && names({ ...cfg, tiles: [] }).includes('heating_limit'), '#427: the editor asks the design temperature with a building tile, and the heating limit with the circuit');
     let refused = ''; try { new C().setConfig({ design_outdoor_temperature: 'cold' }); } catch (err) { refused = err.message; }
     check(/design_outdoor_temperature must be/.test(refused), `#427: a design temperature must be a number or an entity (${refused})`);
+
+    // The energy signature in the details: behind a button, asked only once it is opened, loading in words, then the chart.
+    queries = [];
+    let release;
+    const pvRows = rows['sensor.out'].map((x, n) => ({ start: x.start, mean: [100, 500, 900][n % 3] }));
+    const sigRows = { ...rows, 'sensor.pv': pvRows };
+    const sigStates = { ...tileStates, 'sensor.pv': { state: '0', attributes: { unit_of_measurement: 'W', state_class: 'measurement' } } };
+    const sigCfg = { ...cfg, entities: { ...cfg.entities, heating_limit: 'number.limit', pv: 'sensor.pv' }, design_outdoor_temperature: -12, details_open: true };
+    card = mount(sigCfg, { ...hassOf(toStates(sigStates)), callWS: (m) => { queries.push(m); return m.type === 'recorder/statistics_during_period' ? new Promise((res) => { release = () => res(sigRows); }) : Promise.reject(new Error('n/a')); } });
+    await wait(30);
+    const sr = card.shadowRoot; const btn = sr.getElementById('d-sig-btn'); const box = () => sr.getElementById('d-sig');
+    check(btn && btn.getAttribute('aria-pressed') === 'false' && btn.getAttribute('aria-controls') === 'd-sig' && box().innerHTML === ''
+      && !queries.some((m) => m.type === 'recorder/statistics_during_period'), '#427: the details have the button of the energy signature, and nothing is asked while it is closed');
+    btn.click(); await wait(20);
+    check(btn.getAttribute('aria-pressed') === 'true' && /Loading the daily statistics of the last year/.test(box().textContent) && box().querySelector('[role="status"]'),
+      `#427: opened, the signature says in words that it loads (${box().textContent})`);
+    release(); await wait(40);
+    const svg = box().querySelector('svg.sig');
+    const label = svg?.getAttribute('aria-label') || '';
+    check(svg?.getAttribute('role') === 'img' && /from 26 heating days: heat loss ≈200 ±0 W\/K, R² 1\.00; heating limit ≈16\.0\u00a0°C; heating load at -12\u00a0°C: ≈5\.6\u00a0kW, house loss ≈6\.6\u00a0kW/.test(label),
+      `#427: the chart is an image with the values in words (${label})`);
+    check(svg.querySelectorAll('.sg-pt').length === 26 && svg.querySelectorAll('.sg-fit').length >= 2 && svg.querySelectorAll('.sg-ext').length >= 1
+      && svg.querySelector('.sg-loss') && svg.querySelector('.sg-gains') && svg.querySelectorAll('.sg-ref').length === 2,
+      `#427: points, the line of the heating (dotted where extended), the house loss, the free heat and two reference lines (${svg.querySelectorAll('.sg-pt').length} points)`);
+    const refs = [...svg.querySelectorAll('.sg-lab')].map((t) => t.textContent);
+    check(refs.includes('design -12\u00a0°C') && refs.includes('set 13\u00a0°C') && refs.includes('≈16.0\u00a0°C') && refs.includes('≈5.6\u00a0kW') && refs.includes('≈6.6\u00a0kW'),
+      `#427: the chart marks the design temperature, the setting, the heating limit and both loads (${refs.join(' | ')})`);
+    check(['pv-low', 'pv-mid', 'pv-high'].every((c) => svg.querySelector(`.sg-pt.${c}`)) && /PV yield/.test(box().querySelector('.sg-legend').textContent),
+      '#427: the PV yield of the day colours its point, relative to the best day');
+    check(/26 heating days from .* outdoor -5\.0\u00a0°C to 9\.0\u00a0°C, room 21\.0\u00a0°C/.test(box().textContent), `#427: the footer names the days, the outdoor range and the room (${box().querySelector('p')?.textContent})`);
+    check(queries.filter((m) => m.type === 'recorder/statistics_during_period').length === 1 && queries.find((m) => m.type === 'recorder/statistics_during_period').statistic_ids.includes('sensor.pv'),
+      '#427: one query, with the PV power');
+    card.style.display = 'block'; card.style.width = '320px'; await wait(20);
+    check(svg.getBoundingClientRect().width <= box().getBoundingClientRect().width + 1 && svg.getBoundingClientRect().width > 250, `#427: the chart fits a 320 px card (${svg.getBoundingClientRect().width})`);
+    btn.click(); await wait(10);
+    check(btn.getAttribute('aria-pressed') === 'false' && box().innerHTML === '', '#427: closed again, the signature is gone');
+    card.remove();
+    // Too few days say what is missing; a card without the statistics of the building has no such section.
+    card = mount({ ...sigCfg, entities: { ...sigCfg.entities, pv: undefined } }, tileHass(few10)); await wait(10);
+    card.shadowRoot.getElementById('d-sig-btn').click(); await wait(40);
+    check(/Not enough data yet: 8 of 21 heating days/.test(card.shadowRoot.getElementById('d-sig').textContent), `#427: without enough days the signature says what is missing (${card.shadowRoot.getElementById('d-sig').textContent})`);
+    card.remove();
+    card = mount({ entities: { outdoor: 'sensor.out' }, details_open: true }, tileHass(rows)); await wait(10);
+    check(!card.shadowRoot.getElementById('d-sig-btn'), '#427: without a heat counter the details have no energy signature');
+    card.remove();
   }
 
   log.push(`${checks} checks, ${fails.length} failed`);
