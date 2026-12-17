@@ -57,7 +57,7 @@ English is the reference. A text without a translation shows in English.
 | Lietuvių (`lt`) | 99 % (1 missing) | 100 % |
 | Türkçe (`tr`) | 99 % (2 missing) | 100 % |
 | Slovenščina (`sl`) | 93 % (16 missing) | 92 % (24 missing) |
-| Magyar (`hu`) | 98 % (4 missing) | 97 % (9 missing) |
+| Magyar (`hu`) | 99 % (1 missing) | 100 % |
 | 日本語 (`ja`) | 98 % (4 missing) | 97 % (9 missing) |
 
 ## Details per preset

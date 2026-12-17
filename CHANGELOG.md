@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.22.0-beta.4 – 2026-12-17
+- A card configured in YAML with only `preset:` now takes the heat source the preset reads from the installation (Bosch/Buderus Home Comfort, EMS-ESP, Stiebel Eltron ISG and vaillant-ebus, for example a flexoTHERM as brine-to-water); before, only the card picker set it and the card stayed on air (#634). An own `source_type` still wins.
+- Without an electricity counter of its own the electricity tile is the sum of the heating, hot-water and cooling counters, when each of them that the installation reports has the period; the COP tiles use it too (vaillant-ebus, #634). `tile_sources: { energy: none }` keeps it away.
+- Hungarian: the texts of 0.22.0-beta.2 (hydraulic separator, boiler in parallel, bivalence points, further rooms and the run comparison), by lzolka (#560).
+
 ## 0.22.0-beta.3 – 2026-12-14
 - aroTHERM via arotherm-genia-ebusd: the condenser outlet, the one-time hot-water charge and the away mode, tiles for cooling electricity and EER, the backup heater's energy and the hours and starts per use, the VR 71 error and quick controls for the zone and hot-water mode, from the audit of the integration's maintainer R91g (#547).
 - The system pressure gauge no longer covers the hydraulic separator or lies on the parallel boiler's flow: with a separator it stands on the consumers' return along the bottom, with a parallel boiler right of the boiler's riser (#609, reported by zgongc).
