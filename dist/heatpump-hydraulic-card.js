@@ -434,6 +434,9 @@ const HFC_PRESETS = {
         hc_mode: `${hc}_operating_state`,
         room: `${hc}_room_device_temperature`,
         room_target: `${hc}_target_room_temperature`,
+        // A copy of the controller's heating limit that the user enters once from the display: only there with the cockpit dashboard (#427).
+        // Installations from before the integration proposed its entity ids keep the `_number` suffix of the unique id.
+        heating_limit: [`number.${x}hc${i.hc}_heating_limit_outside_temperature`, `number.${x}hc${i.hc}_heating_limit_outside_temperature_number`],
         cop_heating_today: `${hp}_heating_cop_daily`,
         cop_dhw_today: `${hp}_hot_water_cop_daily`,
         starts_today: `${hp}_compressor_start_cycling_daily`,
@@ -745,6 +748,8 @@ const HFC_PRESETS = {
         hc_flow: e(`circuit_${i.hc}_current_flow_temperature`),
         hc_setpoint: e(`circuit_${i.hc}_flow_temperature_setpoint`),
         hc_mode: e(`circuit_${i.hc}_state`),
+        // The circuit stops asking for heat above this outdoor temperature (#427).
+        heating_limit: `number.${p}_circuit_${i.hc}_heat_demand_limited_by_outside_temperature`,
         // An installation with only the zone thermostat (climate) uses its current temperature and target.
         room: [zoneSensor('current_temperature'), zoneClimate],
         room_target: [zoneSensor('desired_temperature'), zoneClimate],
@@ -871,6 +876,8 @@ const HFC_PRESETS = {
         hc_setpoint: s(`thermostat_${hc}_targetflowtemp`, `thermostat_${hc}_target_flow_temperature`),
         room: s(`thermostat_${hc}_currtemp`, `thermostat_${hc}_current_room_temperature`),
         room_target: s(`thermostat_${hc}_seltemp`).concat(`number.${x}thermostat_${hc}_seltemp`, `number.${x}thermostat_${hc}_selected_room_temperature`),
+        // The summer temperature of the circuit: above it the thermostat switches to summer operation, heating off (#427).
+        heating_limit: [`number.${x}thermostat_${hc}_summertemp`, `number.${x}thermostat_${hc}_summer_temperature`],
         program: s(`thermostat_${hc}_modetype`),
         // Compressor operating time of all modes: "total operating time heat" (uptimecontrol). "heatpump total uptime" (uptimetotal)
         // also counts standby, and uptimecomp is the hot-water share under the dhw tag (#333).
@@ -1013,6 +1020,8 @@ const HFC_PRESETS = {
         outdoor: `sensor.${m}outside_temp`,
         dhw_top: `sensor.${m}dhw_temp`,
         dhw_target: [`number.${m}dhw_target_temp`, `sensor.${m}dhw_target_temp`],
+        // Outdoor temperature heating cutoff, one for the heat pump (#427).
+        heating_limit: `number.${m}heating_off_outdoor_temp`,
         dhw_heater: tankRod ? `binary_sensor.${m}external_heater_state` : undefined,
         hc_flow: zoneFlow > -50 || Number.isNaN(zoneFlow) ? `sensor.${m}${z}_water_temp` : undefined,
         // main_target_temp follows the hot-water target while the valve is on the tank, so the zone target comes first.
@@ -1423,6 +1432,8 @@ const HFC_PRESETS = {
         hc_pump: n === 1 ? b('circulation_pump_heating') : undefined,
         room: n === 1 ? s('room_thermostat_temperature') : undefined,
         room_target: n === 1 ? s('room_thermostat_temperature_target') : undefined,
+        // Heating threshold of the controller, one for all circuits; disabled in the integration by default (#427).
+        heating_limit: ctx.key('luxtronik2', 'number', 'heating_threshold'),
         program: ctx.key('luxtronik2', 'select', 'heating_mode'),
         hours: [s('compressor1_operation_hours'), s('operation_hours')],
         starts_total: s('compressor1_impulses'),
@@ -5627,13 +5638,17 @@ class HeatpumpFlowCard extends HTMLElement {
       const hit = list.find(live) || list.find((id) => hass.states[id]) || list[0];
       if (hit) fromPreset[k] = hit;
     };
-    if (preset) Object.entries(preset.entities(prefix, idx, ctx)).forEach(([k, v]) => take(k, v));
+    const fromPresetRaw = preset ? preset.entities(prefix, idx, ctx) : {};
+    Object.entries(fromPresetRaw).forEach(([k, v]) => take(k, v));
     for (let n = 2; preset && n <= hcCount; n++) {
       const rawN = preset.entities(prefix, { ...idx, hc: idx.hc + n - 1 }, ctx);
       Object.entries(rawN).filter(([k]) => k.startsWith('hc_')).forEach(([k, v]) => take(`hc${n}_${k.slice(3)}`, v));
       // Room keys are not prefixed with hc_ in a preset because circuit 1 uses room/room_target. Carry the circuit-specific
       // result into the numbered public keys so the house overview receives the rooms of circuits 2 to 6.
       if (preset.circuit_rooms) ['room', 'room_target', 'room_humidity'].forEach((k) => take(`hc${n}_${k}`, rawN[k]));
+      // A heating limit of the circuit's own: one shared by all circuits (Luxtronik, HeishaMon) stays with circuit 1 (#427).
+      const limitN = rawN.heating_limit; const limit1 = fromPresetRaw.heating_limit;
+      if (limitN && JSON.stringify(limitN) !== JSON.stringify(limit1)) take(`hc${n}_heating_limit`, limitN);
     }
     const e = { ...fromPreset };
     const sums = { ...presetSums };

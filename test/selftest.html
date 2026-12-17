@@ -10368,6 +10368,28 @@
     card = mount({ entities: { outdoor: 'sensor.out' }, details_open: true }, tileHass(rows)); await wait(10);
     check(!card.shadowRoot.getElementById('d-sig-btn'), '#427: without a heat counter the details have no energy signature');
     card.remove();
+
+    // A4: the presets fill the heating limit set in the controller; one of the circuit's own goes to hc2_ to hc6_, a shared one stays with circuit 1.
+    const lambdaIds = { 'sensor.eu10l_hp1_operating_state': 'CH', 'number.eu10l_hc1_heating_limit_outside_temperature_number': ['13', '°C'], 'number.eu10l_hc2_heating_limit_outside_temperature': ['14.5', '°C'] };
+    const lam = C._resolve({ preset: 'lambda', prefix: 'eu10l', hc_count: 2 }, hassOf(toStates(lambdaIds), { 'sensor.eu10l_hp1_operating_state': { platform: 'lambda_heat_pumps' } })).entities;
+    check(lam.heating_limit === 'number.eu10l_hc1_heating_limit_outside_temperature_number' && lam.hc2_heating_limit === 'number.eu10l_hc2_heating_limit_outside_temperature',
+      `#427: Lambda maps the heating limit of each circuit, also under the older id with _number (${lam.heating_limit}, ${lam.hc2_heating_limit})`);
+    const luxStates = { 'sensor.luxtronik2_status': 'heating', 'number.luxtronik2_heating_threshold_temperature': ['15.5', '°C'] };
+    const luxReg = { 'sensor.luxtronik2_status': { platform: 'luxtronik2', translation_key: 'status' }, 'number.luxtronik2_heating_threshold_temperature': { platform: 'luxtronik2', translation_key: 'heating_threshold' } };
+    const lux = C._resolve({ preset: 'luxtronik', hc_count: 2 }, hassOf(toStates(luxStates), luxReg)).entities;
+    check(lux.heating_limit === 'number.luxtronik2_heating_threshold_temperature' && lux.hc2_heating_limit === undefined,
+      `#427: Luxtronik maps its one heating threshold by translation key, to circuit 1 only (${lux.heating_limit}, ${lux.hc2_heating_limit})`);
+    const luxOff = C._resolve({ preset: 'luxtronik' }, hassOf(toStates({ 'sensor.luxtronik2_status': 'heating' }), { 'sensor.luxtronik2_status': luxReg['sensor.luxtronik2_status'] })).entities;
+    check(luxOff.heating_limit === undefined, '#427: Luxtronik without the (disabled by default) threshold maps none');
+    const presetIds = (preset, prefix, hc, states = {}) => HFC_PRESETS[preset].entities(prefix, { hp: 1, dhw: 1, buffer: 1, hc }, C._ctx(hassOf(toStates(states), {}), undefined, { hp: 1, dhw: 1, buffer: 1, hc }));
+    const ems = presetIds('emsesp', '', 2, { 'number.thermostat_hc2_summer_temperature': ['17', '°C'] });
+    check(JSON.stringify(ems.heating_limit) === JSON.stringify(['number.thermostat_hc2_summertemp', 'number.thermostat_hc2_summer_temperature']),
+      `#427: EMS-ESP offers the summer temperature of the circuit, short and long ids (${JSON.stringify(ems.heating_limit)})`);
+    check(presetIds('vaillant', 'home', 1).heating_limit === 'number.home_circuit_1_heat_demand_limited_by_outside_temperature',
+      '#427: myPyllant maps the outdoor limit of the heat demand of the circuit');
+    check(presetIds('heishamon', 'panasonic_heat_pump', 1).heating_limit === 'number.panasonic_heat_pump_main_heating_off_outdoor_temp'
+      && presetIds('heishamon', 'panasonic_heat_pump', 2).heating_limit === 'number.panasonic_heat_pump_main_heating_off_outdoor_temp',
+      '#427: HeishaMon maps the one heating cutoff of the heat pump');
   }
 
   log.push(`${checks} checks, ${fails.length} failed`);
