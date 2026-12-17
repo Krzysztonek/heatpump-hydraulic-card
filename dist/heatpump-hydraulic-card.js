@@ -2453,7 +2453,7 @@ const HFC_I18N = {
     source_flow: 'Source', target: 'Target', curve_offset: 'curve', curve_shift: 'shift', mixer: 'Mixer', mixer_opening: 'opening', mixer_closing: 'closing', return_short: 'RL', error: 'Error', circulation: 'Circ.', circulation_from: 'from', circulation_until: 'until', valve_dhw: 'DHW', solar: 'Solar',
     brine_pressure: 'Brine pressure', hc_pressure: 'Heating pressure', system_pressure: 'System pressure', pressure_normal: 'normal', pressure_warning: 'warning', pressure_critical: 'critical',
     timeline_title: 'Last {h} hours', timeline_gap: 'No data', timeline_aria: 'Operating mode of the last {h} hours. Arrow keys select a period.',
-    run_series: 'run {n} since {t}', run_pause: 'pause before {d}', run_partial: 'began before the timeline', run_ongoing: 'still running', run_phase: 'operating period, no compressor data', run_close: 'Close', run_electricity: 'Electricity', run_heat: 'Heat', sec_units: 'Units', unit: 'Unit', units_running: '{n} of {m} units', unit_off: 'off', unit_stale: 'heat not current', run_flow: 'Flow', run_reached: 'reached', run_missed: '{d} K below', run_heater: 'Heater rod', run_on: 'on', run_off: 'off', run_tank_top: 'Tank top', run_tank_middle: 'Tank middle', run_tank_bottom: 'Tank bottom', sec_months: 'COP per month', month_col: 'Month', months_none: 'No monthly statistics yet', brine_min_prev: 'Lowest brine last season', run_compare: 'Compare', run_compare_aria: 'Compare with earlier heating runs', run_duration: 'Duration', run_pause_before: 'Pause before', run_cmp_none: 'No earlier complete heating run in the timeline', run_cmp_none_days: 'No earlier complete heating run in the last {d} days', run_cmp_loading: 'Loading the heating runs of the last {d} days', run_cmp_after: 'after {kind}', run_cmp_cascade: 'Runs of the whole cascade, not of single compressors',
+    run_series: 'run {n} since {t}', run_pause: 'pause before {d}', run_partial: 'began before the timeline', run_ongoing: 'still running', run_phase: 'operating period, no compressor data', run_close: 'Close', run_electricity: 'Electricity', run_heat: 'Heat', sec_units: 'Units', unit: 'Unit', units_running: '{n} of {m} units', unit_off: 'off', unit_stale: 'heat not current', run_flow: 'Flow', run_reached: 'reached', run_missed: '{d} K below', run_heater: 'Heater rod', run_on: 'on', run_off: 'off', run_tank_top: 'Tank top', run_tank_middle: 'Tank middle', run_tank_bottom: 'Tank bottom', sec_months: 'COP per month', month_col: 'Month', months_none: 'No monthly statistics yet', brine_min_prev: 'Lowest brine last season', building_rough: 'guide value', building_days: '{n} of {need} heating days', building_spread: '{s} of {need} spread', building_fit: 'no correlation', building_set: 'set {t}', building_at: 'at {t}', building_coldest: 'coldest day {t}', building_house: 'house loss {p}', run_compare: 'Compare', run_compare_aria: 'Compare with earlier heating runs', run_duration: 'Duration', run_pause_before: 'Pause before', run_cmp_none: 'No earlier complete heating run in the timeline', run_cmp_none_days: 'No earlier complete heating run in the last {d} days', run_cmp_loading: 'Loading the heating runs of the last {d} days', run_cmp_after: 'after {kind}', run_cmp_cascade: 'Runs of the whole cascade, not of single compressors',
     programs: { eco: 'Eco', night: 'Night', party: 'Party', holiday: 'Holiday' },
     sg_ready: { normal: 'SG normal', blocked: 'Utility lock', boost: 'SG boost', forced: 'SG forced on' },
     valve_heating: 'Heating', valve_cooling: 'Cooling', bypass: 'Bypass', pv: 'PV', pv_boost: 'PV surplus', battery: 'Battery', grid: 'Grid',
@@ -2470,7 +2470,7 @@ const HFC_I18N = {
       hours: 'Compressor hours', hours_per_start: 'Runtime per start', load_classes: 'Load classes 1-5', aux_hours: 'Heater hours', aux_starts: 'Heater starts',
       spread: 'Spread', volume: 'Flow rate', heat_estimated: 'Heat output', power: 'Power', heat_live: 'Heat output', compressor_speed: 'Compressor',
       source_spread: 'Source spread', outdoor: 'Outdoor', dhw_top: 'DHW tank', room: 'Room', brine_pressure: 'Brine pressure', hc_pressure: 'Heating pressure', hc_spread: 'Circuit spread', pv_share: 'PV share today',
-      pv_boost_share: 'PV surplus share of heating', pv_production: 'PV yield', solar_thermal: 'Solar thermal', cost: 'Cost', dhw_loss: 'DHW standby loss', last_heating_run: 'Last heating run', brine_min: 'Lowest brine this season',
+      pv_boost_share: 'PV surplus share of heating', pv_production: 'PV yield', solar_thermal: 'Solar thermal', cost: 'Cost', dhw_loss: 'DHW standby loss', last_heating_run: 'Last heating run', brine_min: 'Lowest brine this season', building_loss: 'Heat loss', building_limit: 'Heating limit', building_load: 'Heating load',
     },
     periods: { now: 'now', today: 'today', yesterday: 'yesterday', week: 'week', month: 'month', last_month: 'last month', year: 'year', total: 'total' },
     modes: {
@@ -2502,7 +2502,7 @@ const HFC_I18N = {
     source_flow: 'Quelle', target: 'Soll', curve_offset: 'Kurve', curve_shift: 'Verschiebung', mixer: 'Mischer', mixer_opening: 'öffnet', mixer_closing: 'schließt', return_short: 'RL', error: 'Fehler', circulation: 'Zirk.', circulation_from: 'ab', circulation_until: 'bis', valve_dhw: 'WW', solar: 'Solar',
     brine_pressure: 'Soledruck', hc_pressure: 'Heizungsdruck', system_pressure: 'Anlagendruck', pressure_normal: 'normal', pressure_warning: 'Warnung', pressure_critical: 'kritisch',
     timeline_title: 'Letzte {h} Stunden', timeline_gap: 'Keine Daten', timeline_aria: 'Betriebsart der letzten {h} Stunden. Mit den Pfeiltasten einen Zeitraum wählen.',
-    run_series: '{n}. Lauf seit {t}', run_pause: 'Pause davor {d}', run_partial: 'begann vor der Zeitleiste', run_ongoing: 'läuft noch', run_phase: 'Betriebsphase, ohne Verdichterdaten', run_close: 'Schließen', run_electricity: 'Strom', run_heat: 'Wärme', sec_units: 'Einheiten', unit: 'Einheit', units_running: '{n} von {m} Einheiten', unit_off: 'aus', unit_stale: 'Wärme nicht aktuell', run_flow: 'Vorlauf', run_reached: 'erreicht', run_missed: '{d} K darunter', run_heater: 'Heizstab', run_on: 'an', run_off: 'aus', run_tank_top: 'Speicher oben', run_tank_middle: 'Speicher Mitte', run_tank_bottom: 'Speicher unten', sec_months: 'COP je Monat', month_col: 'Monat', months_none: 'Noch keine Monatsstatistik', brine_min_prev: 'Tiefste Sole letzte Saison', run_compare: 'Vergleichen', run_compare_aria: 'Mit früheren Heizläufen vergleichen', run_duration: 'Dauer', run_pause_before: 'Pause davor', run_cmp_none: 'Kein früherer vollständiger Heizlauf in der Zeitleiste', run_cmp_none_days: 'Kein früherer vollständiger Heizlauf in den letzten {d} Tagen', run_cmp_loading: 'Heizläufe der letzten {d} Tage werden geladen', run_cmp_after: 'nach {kind}', run_cmp_cascade: 'Läufe der ganzen Kaskade, nicht einzelner Verdichter',
+    run_series: '{n}. Lauf seit {t}', run_pause: 'Pause davor {d}', run_partial: 'begann vor der Zeitleiste', run_ongoing: 'läuft noch', run_phase: 'Betriebsphase, ohne Verdichterdaten', run_close: 'Schließen', run_electricity: 'Strom', run_heat: 'Wärme', sec_units: 'Einheiten', unit: 'Einheit', units_running: '{n} von {m} Einheiten', unit_off: 'aus', unit_stale: 'Wärme nicht aktuell', run_flow: 'Vorlauf', run_reached: 'erreicht', run_missed: '{d} K darunter', run_heater: 'Heizstab', run_on: 'an', run_off: 'aus', run_tank_top: 'Speicher oben', run_tank_middle: 'Speicher Mitte', run_tank_bottom: 'Speicher unten', sec_months: 'COP je Monat', month_col: 'Monat', months_none: 'Noch keine Monatsstatistik', brine_min_prev: 'Tiefste Sole letzte Saison', building_rough: 'Richtwert', building_days: '{n} von {need} Heiztagen', building_spread: '{s} von {need} Spreizung', building_fit: 'kein Zusammenhang', building_set: 'eingestellt {t}', building_at: 'bei {t}', building_coldest: 'kältester Tag {t}', building_house: 'Hausverlust {p}', run_compare: 'Vergleichen', run_compare_aria: 'Mit früheren Heizläufen vergleichen', run_duration: 'Dauer', run_pause_before: 'Pause davor', run_cmp_none: 'Kein früherer vollständiger Heizlauf in der Zeitleiste', run_cmp_none_days: 'Kein früherer vollständiger Heizlauf in den letzten {d} Tagen', run_cmp_loading: 'Heizläufe der letzten {d} Tage werden geladen', run_cmp_after: 'nach {kind}', run_cmp_cascade: 'Läufe der ganzen Kaskade, nicht einzelner Verdichter',
     programs: { eco: 'Eco', night: 'Nacht', party: 'Party', holiday: 'Urlaub' },
     sg_ready: { normal: 'SG normal', blocked: 'EVU-Sperre', boost: 'SG-Anhebung', forced: 'SG-Zwangsbetrieb' },
     valve_heating: 'Heizen', valve_cooling: 'Kühlen', bypass: 'Bypass', pv: 'PV', pv_boost: 'PV-Überschuss', battery: 'Akku', grid: 'Netz',
@@ -2519,7 +2519,7 @@ const HFC_I18N = {
       hours: 'Verdichterstunden', hours_per_start: 'Laufzeit pro Start', load_classes: 'Lastklassen 1-5', aux_hours: 'Heizstab-Stunden', aux_starts: 'Heizstab-Starts',
       spread: 'Spreizung', volume: 'Volumenstrom', heat_estimated: 'Wärmeleistung', power: 'Leistung', heat_live: 'Wärmeleistung', compressor_speed: 'Verdichter',
       source_spread: 'Spreizung Quelle', outdoor: 'Außen', dhw_top: 'WW-Speicher', room: 'Raum', brine_pressure: 'Soledruck', hc_pressure: 'Heizungsdruck', hc_spread: 'Spreizung Heizkreis', pv_share: 'PV-Anteil heute',
-      pv_boost_share: 'PV-Überschuss-Anteil am Heizen', pv_production: 'PV-Ertrag', solar_thermal: 'Solarthermie', cost: 'Kosten', dhw_loss: 'WW-Standbyverlust', last_heating_run: 'Letzter Heizlauf', brine_min: 'Tiefste Sole dieser Saison',
+      pv_boost_share: 'PV-Überschuss-Anteil am Heizen', pv_production: 'PV-Ertrag', solar_thermal: 'Solarthermie', cost: 'Kosten', dhw_loss: 'WW-Standbyverlust', last_heating_run: 'Letzter Heizlauf', brine_min: 'Tiefste Sole dieser Saison', building_loss: 'Wärmeverlust', building_limit: 'Heizgrenze', building_load: 'Heizlast',
     },
     periods: { now: 'aktuell', today: 'heute', yesterday: 'gestern', week: 'Woche', month: 'Monat', last_month: 'Vormonat', year: 'Jahr', total: 'gesamt' },
     modes: {
@@ -3103,7 +3103,7 @@ const HFC_EDITOR = {
     hc_flow: 'Circuit flow temperature (°C)', hc_return: 'Circuit return temperature (°C)', hc_setpoint: 'Circuit flow target (°C)',
     hc_mode: 'Circuit mode (state text)', hc_pump: 'Circuit pump running (on/off)', hc_volume: 'Flow rate of the heating circuit (l/h or l/min, circuit pump)', hc_curve_offset: 'Heating curve shift (K)', hc_mixer: 'Mixer position or share (%, shown as reported)', hc_mixer_opening: 'Mixer motor opening (on/off)', hc_mixer_closing: 'Mixer motor closing (on/off)', hc_pressure: 'Heating circuit pressure (bar)', brine_pressure: 'Brine circuit pressure (bar)',
     cutout_high_pressure: 'High-pressure cut-outs (count of events, not a pressure)', cutout_low_pressure: 'Low-pressure cut-outs (count of events, not a pressure)', cutout_temperature: 'Temperature cut-outs (count of events, not a temperature)',
-    room: 'Room temperature (°C)', room_target: 'Room target (°C)', room_humidity: 'Room humidity (%)', rooms: 'Add further room temperature', rooms_name: 'Name', rooms_temperature: 'Temperature sensor', rooms_humidity: 'Humidity sensor (optional)', dew_point: 'Dew point (°C, optional)',
+    room: 'Room temperature (°C)', room_target: 'Room target (°C)', heating_limit: 'Heating limit set in the controller (outdoor °C)', design_outdoor_temperature: 'Design outdoor temperature (°C)', room_humidity: 'Room humidity (%)', rooms: 'Add further room temperature', rooms_name: 'Name', rooms_temperature: 'Temperature sensor', rooms_humidity: 'Humidity sensor (optional)', dew_point: 'Dew point (°C, optional)',
     env_energy: 'Environmental energy total (kWh)', pv: 'Power from PV (W)', battery: 'Power from battery (W)', grid: 'Power from grid (W)',
     cop_heating_today: 'COP heating today', cop_dhw_today: 'COP DHW today', energy_today: 'Energy today (kWh)',
     pv_share_today: 'PV share today (%)', starts_today: 'Compressor starts today',
@@ -3213,7 +3213,7 @@ const HFC_EDITOR = {
     hc_flow: 'Heizkreis-Vorlauf (°C)', hc_return: 'Heizkreis-Rücklauf (°C)', hc_setpoint: 'Heizkreis-Vorlauf-Soll (°C)',
     hc_mode: 'Heizkreis-Betriebsart (Statustext)', hc_pump: 'Heizkreispumpe läuft (ein/aus)', hc_volume: 'Volumenstrom Heizkreis (l/h oder l/min, Heizkreispumpe)', hc_curve_offset: 'Heizkurven-Verschiebung (K)', hc_mixer: 'Mischer-Stellung oder -Anteil (%, wird angezeigt wie gemeldet)', hc_mixer_opening: 'Mischermotor öffnet (ein/aus)', hc_mixer_closing: 'Mischermotor schließt (ein/aus)', hc_pressure: 'Heizkreis-Druck (bar)', brine_pressure: 'Solekreis-Druck (bar)',
     cutout_high_pressure: 'Hochdruck-Abschaltungen (Anzahl der Ereignisse, kein Druck)', cutout_low_pressure: 'Niederdruck-Abschaltungen (Anzahl der Ereignisse, kein Druck)', cutout_temperature: 'Temperatur-Abschaltungen (Anzahl der Ereignisse, keine Temperatur)',
-    room: 'Raumtemperatur (°C)', room_target: 'Raum-Soll (°C)', room_humidity: 'Raumluftfeuchte (%)', rooms: 'Weitere Raumtemperatur hinzufügen', rooms_name: 'Name', rooms_temperature: 'Temperatursensor', rooms_humidity: 'Feuchtesensor (optional)', dew_point: 'Taupunkt (°C, optional)',
+    room: 'Raumtemperatur (°C)', room_target: 'Raum-Soll (°C)', heating_limit: 'Heizgrenze im Regler (außen °C)', design_outdoor_temperature: 'Norm-Außentemperatur (°C)', room_humidity: 'Raumluftfeuchte (%)', rooms: 'Weitere Raumtemperatur hinzufügen', rooms_name: 'Name', rooms_temperature: 'Temperatursensor', rooms_humidity: 'Feuchtesensor (optional)', dew_point: 'Taupunkt (°C, optional)',
     env_energy: 'Umweltenergie gesamt (kWh)', pv: 'Strom aus PV (W)', battery: 'Strom aus Akku (W)', grid: 'Strom aus Netz (W)',
     cop_heating_today: 'COP Heizen heute', cop_dhw_today: 'COP WW heute', energy_today: 'Verbrauch heute (kWh)',
     pv_share_today: 'PV-Anteil heute (%)', starts_today: 'Verdichterstarts heute',
@@ -4538,13 +4538,13 @@ const HFC_ENTITY_GROUPS = {
   sec_hp: ['mode', 'status', 'compressor', 'fan_speed', 'fan_speed_2', 'defrost', 'power', 'heat', 'flow', 'return', 'volume', 'primary_pump_state', 'system_pressure', 'source_volume', 'source_in', 'source_out', 'brine_pressure', 'outdoor', 'valve', 'heater', 'tray_heater', 'tray_temp', 'pv_boost', 'sg_ready'],
   sec_boiler: ['boiler_state', 'boiler_power', 'boiler_flow'],
   sec_storage: ['dhw_top', 'dhw_middle', 'dhw_bottom', 'dhw_target', 'dhw_mode', 'dhw_enabled', 'dhw_once', 'dhw_pump_state', 'circulation', 'circulation_start', 'circulation_end', 'circulation_schedule', 'dhw_loss_sensor', 'dhw_heater', 'dhw_heater_top', 'dhw_heater_middle', 'dhw_heater_bottom', 'buffer_top', 'buffer_middle', 'buffer_bottom', 'buffer_mode', 'buffer_heater', 'buffer_heater_top', 'buffer_heater_middle', 'buffer_heater_bottom', 'bypass_valve', 'solar_collector', 'solar_pump'],
-  sec_hc: ['hc_flow', 'hc_return', 'hc_setpoint', 'hc_mode', 'hc_pump', 'hc_volume', 'hc_curve_offset', 'hc_mixer', 'hc_mixer_opening', 'hc_mixer_closing', 'hc_pressure', 'room', 'room_target', 'room_humidity', 'dew_point', 'program'],
+  sec_hc: ['hc_flow', 'hc_return', 'hc_setpoint', 'hc_mode', 'hc_pump', 'hc_volume', 'hc_curve_offset', 'hc_mixer', 'hc_mixer_opening', 'hc_mixer_closing', 'hc_pressure', 'room', 'room_target', 'room_humidity', 'dew_point', 'program', 'heating_limit'],
   // The room of circuit 1 uses room/room_target; circuits 2 to 6 use their numbered keys in the shared house overview.
-  sec_hc2: ['hc2_flow', 'hc2_return', 'hc2_setpoint', 'hc2_mode', 'hc2_pump', 'hc2_volume', 'hc2_curve_offset', 'hc2_mixer', 'hc2_mixer_opening', 'hc2_mixer_closing', 'hc2_room', 'hc2_room_target', 'hc2_room_humidity', 'hc2_dew_point'],
-  sec_hc3: ['hc3_flow', 'hc3_return', 'hc3_setpoint', 'hc3_mode', 'hc3_pump', 'hc3_volume', 'hc3_curve_offset', 'hc3_mixer', 'hc3_mixer_opening', 'hc3_mixer_closing', 'hc3_room', 'hc3_room_target', 'hc3_room_humidity', 'hc3_dew_point'],
-  sec_hc4: ['hc4_flow', 'hc4_return', 'hc4_setpoint', 'hc4_mode', 'hc4_pump', 'hc4_volume', 'hc4_curve_offset', 'hc4_mixer', 'hc4_mixer_opening', 'hc4_mixer_closing', 'hc4_room', 'hc4_room_target', 'hc4_room_humidity', 'hc4_dew_point'],
-  sec_hc5: ['hc5_flow', 'hc5_return', 'hc5_setpoint', 'hc5_mode', 'hc5_pump', 'hc5_volume', 'hc5_curve_offset', 'hc5_mixer', 'hc5_mixer_opening', 'hc5_mixer_closing', 'hc5_room', 'hc5_room_target', 'hc5_room_humidity', 'hc5_dew_point'],
-  sec_hc6: ['hc6_flow', 'hc6_return', 'hc6_setpoint', 'hc6_mode', 'hc6_pump', 'hc6_volume', 'hc6_curve_offset', 'hc6_mixer', 'hc6_mixer_opening', 'hc6_mixer_closing', 'hc6_room', 'hc6_room_target', 'hc6_room_humidity', 'hc6_dew_point'],
+  sec_hc2: ['hc2_flow', 'hc2_return', 'hc2_setpoint', 'hc2_mode', 'hc2_pump', 'hc2_volume', 'hc2_curve_offset', 'hc2_mixer', 'hc2_mixer_opening', 'hc2_mixer_closing', 'hc2_room', 'hc2_room_target', 'hc2_room_humidity', 'hc2_dew_point', 'hc2_heating_limit'],
+  sec_hc3: ['hc3_flow', 'hc3_return', 'hc3_setpoint', 'hc3_mode', 'hc3_pump', 'hc3_volume', 'hc3_curve_offset', 'hc3_mixer', 'hc3_mixer_opening', 'hc3_mixer_closing', 'hc3_room', 'hc3_room_target', 'hc3_room_humidity', 'hc3_dew_point', 'hc3_heating_limit'],
+  sec_hc4: ['hc4_flow', 'hc4_return', 'hc4_setpoint', 'hc4_mode', 'hc4_pump', 'hc4_volume', 'hc4_curve_offset', 'hc4_mixer', 'hc4_mixer_opening', 'hc4_mixer_closing', 'hc4_room', 'hc4_room_target', 'hc4_room_humidity', 'hc4_dew_point', 'hc4_heating_limit'],
+  sec_hc5: ['hc5_flow', 'hc5_return', 'hc5_setpoint', 'hc5_mode', 'hc5_pump', 'hc5_volume', 'hc5_curve_offset', 'hc5_mixer', 'hc5_mixer_opening', 'hc5_mixer_closing', 'hc5_room', 'hc5_room_target', 'hc5_room_humidity', 'hc5_dew_point', 'hc5_heating_limit'],
+  sec_hc6: ['hc6_flow', 'hc6_return', 'hc6_setpoint', 'hc6_mode', 'hc6_pump', 'hc6_volume', 'hc6_curve_offset', 'hc6_mixer', 'hc6_mixer_opening', 'hc6_mixer_closing', 'hc6_room', 'hc6_room_target', 'hc6_room_humidity', 'hc6_dew_point', 'hc6_heating_limit'],
   sec_power: ['pv', 'battery', 'grid'],
   sec_details: ['hours', 'starts_total', 'aux_hours', 'aux_starts', 'energy_total', 'env_energy', 'heat_total'],
   sec_refrigerant: ['compressor_speed', 'evap_temp', 'cond_temp', 'suction_temp', 'hot_gas', 'liquid_temp', 'low_pressure', 'high_pressure', 'eev', 'superheat', 'subcooling'],
@@ -4592,7 +4592,7 @@ const HFC_KINDS = {
 // Keys of circuits 2 to 6 use the kind of circuit 1 (hc2_flow → hc_flow, hc2_room → room); keys not listed are not checked.
 const HFC_KEY_KINDS = Object.fromEntries(Object.entries({
   temperature: ['flow', 'return', 'source_in', 'source_out', 'outdoor', 'boiler_flow', 'dhw_top', 'dhw_middle', 'dhw_bottom', 'dhw_target', 'dhw_loss_sensor', 'buffer_top', 'buffer_middle',
-    'buffer_bottom', 'solar_collector', 'hc_flow', 'hc_return', 'hc_setpoint', 'room', 'room_target', 'dew_point', 'evap_temp', 'cond_temp', 'suction_temp', 'hot_gas', 'liquid_temp',
+    'buffer_bottom', 'solar_collector', 'hc_flow', 'hc_return', 'hc_setpoint', 'room', 'room_target', 'dew_point', 'heating_limit', 'evap_temp', 'cond_temp', 'suction_temp', 'hot_gas', 'liquid_temp',
     'tray_temp'],
   offset: ['hc_curve_offset', 'superheat', 'subcooling'],
   power: ['power', 'heat', 'boiler_power', 'pv', 'battery', 'grid'],
@@ -4659,7 +4659,7 @@ const HFC_TREND = { steady: 3, cover: 0.85, least: 0.05 };
 const HFC_WEATHER = { learn: 28, days: 14, window: 5, range: 4, kwh: 0.5, cop: [1, 12], beyond: 1, share: 0.3 };
 // Tiles that `tile_sources` can feed: live values and computed tiles (load classes, cost, standby loss, PV share, last run, weather) have
 // no entity.
-const hfcTileSourceKey = (key) => !!HFC_TILES[key] && !HFC_TILES[key].live && !['classes', 'cost', 'loss', 'share', 'run', 'weather', 'brine_min'].includes(HFC_TILES[key].kind);
+const hfcTileSourceKey = (key) => !!HFC_TILES[key] && !HFC_TILES[key].live && !['classes', 'cost', 'loss', 'share', 'run', 'weather', 'brine_min', 'building'].includes(HFC_TILES[key].kind);
 // Periods that can be taken from the long-term statistics of a total counter: [calendar period, offset].
 const HFC_STAT_PERIODS = { today: ['day', 0], yesterday: ['day', -1], week: ['week', 0], month: ['month', 0], last_month: ['month', -1], year: ['year', 0] };
 // Home Assistant actions a tile can carry (more-info, navigate, url, toggle, perform-action …).
@@ -4813,6 +4813,10 @@ const HFC_TILES = {
   last_heating_run: { kind: 'run', periods: ['now'], noSuffix: true },
   // The lowest brine temperature of the heating season and its day (#27), from the daily minimum of `source_in` in the long-term statistics.
   brine_min: { kind: 'brine_min', periods: ['now'], noSuffix: true },
+  // The building from its energy signature (#427): heat loss coefficient, heating limit and heating load at the design temperature.
+  building_loss: { kind: 'building', periods: ['now'], noSuffix: true },
+  building_limit: { kind: 'building', periods: ['now'], noSuffix: true },
+  building_load: { kind: 'building', periods: ['now'], noSuffix: true },
 };
 // Card values as tiles (#481): `value:<entity key>`, or `value:unitN` for a unit of a cascade, shows what the drawing or the details
 // show for that key. The keys here have a live catalog tile with the same value, which the editor offers instead.
@@ -5163,6 +5167,10 @@ class HeatpumpFlowCard extends HTMLElement {
             { name: 'price_entity', selector: { entity: { domain: ['sensor', 'input_number', 'number'] } } },
           ],
         }] : []),
+        // The design outdoor temperature, once a tile of the building is chosen (#427); an entity (YAML) keeps its value.
+        ...(tiles && Array.isArray(config.tiles) && typeof config.design_outdoor_temperature !== 'string'
+          && config.tiles.some((t) => /^building_/.test(HeatpumpFlowCard._tileSpec(t)?.key || '')) ? [{ name: 'design_outdoor_temperature',
+          selector: { number: { ...(opts.fahrenheit ? { min: -40, max: 50 } : { min: -40, max: 10 }), step: 1, mode: 'box', unit_of_measurement: opts.fahrenheit ? '°F' : '°C' } } }] : []),
         ...(opts.fits ? [{ name: 'all_entities', selector: { boolean: {} } }] : []),
         // Core fields first, the further fields of a group in "More fields" (#193): open as soon as the configuration sets one of
         // them. Source fields of an air heat pump are left out unless the configuration sets them (so they can be cleared).
@@ -5258,7 +5266,7 @@ class HeatpumpFlowCard extends HTMLElement {
       ],
       // Keys of circuits 2 to 6 reuse the labels of circuit 1 (hc2_flow → hc_flow, hc2_room → room).
       // A switch point is entered in the unit of the installation (#625), its label names that unit.
-      computeLabel: (s) => (HFC_SWITCH_POINTS.includes(s.name) && opts.fahrenheit && L[s.name] ? L[s.name].replace('°C', '°F') : null)
+      computeLabel: (s) => ([...HFC_SWITCH_POINTS, 'design_outdoor_temperature'].includes(s.name) && opts.fahrenheit && L[s.name] ? L[s.name].replace('°C', '°F') : null)
         || L[s.name] || L[String(s.name).replace(/^hc[2-6]_/, 'hc_')] || L[String(s.name).replace(/^hc[2-6]_/, '')]
         || hfcBuiltin(HFC_I18N, langIn(HFC_I18N)).det[s.name] || s.name,
       L,
@@ -5433,6 +5441,11 @@ class HeatpumpFlowCard extends HTMLElement {
       if (v !== undefined && v !== null && !(typeof v === 'number' && Number.isFinite(v)) && !(typeof v === 'string' && /^[a-z_]+\.\S+$/.test(v))) {
         throw new Error(`${key} must be a temperature in °C or an entity id`);
       }
+    }
+    // Design outdoor temperature of the heating load tile (#427): a number in the unit of the installation, or an entity.
+    const dot = config.design_outdoor_temperature;
+    if (dot !== undefined && dot !== null && !(typeof dot === 'number' && Number.isFinite(dot)) && !(typeof dot === 'string' && /^[a-z_]+\.\S+$/.test(dot))) {
+      throw new Error('design_outdoor_temperature must be a temperature or an entity id');
     }
     for (const key of HFC_PUMP_NAMES) {
       if (config[key] !== undefined && config[key] !== null && typeof config[key] !== 'string') throw new Error(`${key} must be a text`);
@@ -7743,6 +7756,7 @@ class HeatpumpFlowCard extends HTMLElement {
     if (def.kind === 'weather') return this._weatherSource(def, period);
     if (def.kind === 'run') return period === 'now' && this._timelineIds() ? { run: true } : null;
     if (def.kind === 'brine_min') return period === 'now' && this._brineMinId() ? { brineMin: true } : null;
+    if (def.kind === 'building') return period === 'now' && this._buildingIds() ? { building: key } : null;
     const map = this._tileMap[key] || {};
     // The entities of the default tiles (cop_heating_today …) count as "today", unless the preset maps them to another period.
     const legacy = def.legacy && this._has(def.legacy) ? this._e[def.legacy] : null;
@@ -8117,6 +8131,7 @@ class HeatpumpFlowCard extends HTMLElement {
     if (src.cost) return this._tileEntity(this._tileSource('energy', period), period);
     if (src.loss) return this._lossIds()?.temps[0] || '';
     if (src.brineMin) return this._brineMinId() || '';
+    if (src.building) return this._buildingIds()?.heat || '';
     return '';
   }
 
@@ -8181,6 +8196,7 @@ class HeatpumpFlowCard extends HTMLElement {
     }
     if (src.loss) { const loss = this._dhwLossNow(); return loss ? out(loss.rate, 2, 'K/h') : '–'; }
     if (src.brineMin) { const low = this._brineMin()?.now; return low ? this._brineMinText(low) : '–'; }
+    if (src.building) return this._buildingTile(src.building)[0];
     const v = this._srcValue(src, def.kind, period);
     const approx = src.ratio || src.envCop ? '≈' : '';
     if (def.kind === 'cop') return Number.isFinite(v) ? `${approx}${this._fmt(v, dec(2))}` : '–';
@@ -8425,6 +8441,12 @@ class HeatpumpFlowCard extends HTMLElement {
       const share = this._n('pv_share_today');
       if (spec.key === 'energy' && period === 'today' && Number.isFinite(share)) text += ` · ${this._fmt(share, 0)} % ${i.pv_share}`;
       const label = spec.name || this._tileLabel(spec.key, spec.entity && !spec.period ? '' : period);
+      if (src.building) {
+        // What the value rests on stands in the label: its uncertainty, the setting of the controller, the design temperature, or why there is none.
+        const note = this._buildingTile(src.building)[1];
+        out.push([note && !spec.name ? `${label} · ${note}` : label, text, this._tileEntity(src, period), spec]);
+        return;
+      }
       if (src.run) {
         // The time of the run stands in the label; a tap selects the run in the timeline.
         const run = this._lastHeatingRun();
@@ -8611,62 +8633,109 @@ class HeatpumpFlowCard extends HTMLElement {
     });
   }
 
-  // Heating days for the energy signature (#427) of circuit `n`, from one query of the daily statistics of the last HFC_BUILDING.days
-  // complete days: [{ t, hours, heat, outdoor, room }], plus how the heat was found. Heat is the heating heat counter; without one, the
-  // heat total less the hot-water counter, or the heat total alone (`dhw`: the hot water is in it, the free heat comes out too low).
-  // Left out: a day whose change is negative (a reset), the day a counter's statistics began (its first row, when its sum equals its
-  // change: part of the day is missing), a day with cooling and a day on which the boiler ran. A day of 23 or 25 hours counts with its
-  // real length. The room is the circuit's room temperature, if it keeps statistics; climate entities do not. Undefined while it
-  // loads, null without a heat counter or an outdoor temperature, or without statistics.
-  _buildingDays(n = 1) {
+  // The statistics behind the energy signature of the building (#427), or null. Heat is the heating heat counter; without one, the
+  // heat total less the hot-water counter, or the heat total alone (`source` 'dhw': the hot water is in it, the free heat comes out
+  // too low). The rooms are the room temperatures of all circuits that keep statistics; climate entities do not. Days with cooling and
+  // days on which the boiler ran (`boiler_power`) are left out; a boiler without its power cannot be left out, so the value is a guide.
+  _buildingIds() {
+    const st = (id) => this._hass?.states?.[id];
     const counter = (key) => {
       const id = this._tileMap?.[key]?.total;
-      return id && ['total', 'total_increasing'].includes(this._hass?.states[id]?.attributes?.state_class) ? id : null;
+      return id && ['total', 'total_increasing'].includes(st(id)?.attributes?.state_class) ? id : null;
     };
     const measured = (key) => {
       const id = this._e?.[key];
-      return id && !hfcTempAttr(id, key) && this._hass?.states[id]?.attributes?.state_class === 'measurement' ? id : null;
+      return id && !hfcTempAttr(id, key) && st(id)?.attributes?.state_class === 'measurement' ? id : null;
     };
     const heating = counter('heat_heating'); const total = heating ? null : counter('heat'); const dhw = total ? counter('heat_dhw') : null;
     const heat = heating || total; const outdoor = measured('outdoor');
     if (!heat || !outdoor) return null;
-    const room = measured(this._roomKey(n)); const cooling = counter('heat_cooling');
-    const boilerId = this._e?.boiler_power; const boiler = boilerId && this._hass?.states[boilerId]?.attributes?.state_class === 'measurement' ? boilerId : null;
+    const count = hfcHcCount(this._config);
+    const rooms = [...new Set(Array.from({ length: count }, (_, x) => measured(x ? `hc${x + 1}_room` : 'room')).filter(Boolean))];
+    const boiler = measured('boiler_power');
+    return { heat, dhw, outdoor, rooms, boiler, cooling: counter('heat_cooling'), source: heating ? 'heating' : dhw ? 'total-dhw' : 'dhw',
+      boilerUnknown: !boiler && ['boiler_state', 'boiler_flow'].some((k) => this._e?.[k]) };
+  }
+
+  // Heating days for the energy signature (#427), from one query of the daily statistics of the last HFC_BUILDING.days complete days:
+  // [{ t, hours, heat, outdoor, room }], with the ids. Left out: a day whose change is negative (a reset), the day a counter's
+  // statistics began (its first row, when its sum equals its change: part of the day is missing), a day with cooling and a day on
+  // which the boiler ran. A day of 23 or 25 hours counts with its real length; the room is the mean of the circuits that have a value
+  // that day. Undefined while it loads, null without a heat counter, an outdoor temperature or statistics.
+  _buildingDays() {
+    const ids = this._buildingIds();
+    if (!ids) return null;
     // A year of midnights takes some hundred time zone conversions: worked out once a day.
     const { y, m, d } = this._calendar(); const day = `${y}-${m}-${d}`;
     if (this._buildingStarts?.day !== day) this._buildingStarts = { day, starts: this._dayStarts(HFC_BUILDING.days) };
     const { starts } = this._buildingStarts;
-    const ids = [heat, dhw, cooling, outdoor, room, boiler].filter(Boolean);
-    const res = this._wsCached(`building|${ids.join(',')}|${starts[0]}`, {
+    const list = [ids.heat, ids.dhw, ids.cooling, ids.outdoor, ...ids.rooms, ids.boiler].filter(Boolean);
+    const res = this._wsCached(`building|${list.join(',')}|${starts[0]}`, {
       type: 'recorder/statistics_during_period', start_time: new Date(starts[0]).toISOString(), end_time: new Date(starts[starts.length - 1]).toISOString(),
-      statistic_ids: ids, period: 'day', types: ['change', 'sum', 'mean'], units: { energy: 'kWh', temperature: '°C', power: 'W' },
+      statistic_ids: list, period: 'day', types: ['change', 'sum', 'mean'], units: { energy: 'kWh', temperature: '°C', power: 'W' },
     }, (r) => r || null);
     if (!res) return res;
     const rows = (id, type) => {
-      const list = (res[id] || []).map((x) => ({ ...x, t: new Date(x.start).getTime() })).filter((x) => typeof x[type] === 'number' && Number.isFinite(x[type]));
-      if (type !== 'change') return new Map(list.map((x) => [x.t, x[type]]));
-      const first = Math.min(...list.map((x) => x.t));
+      const all = (res[id] || []).map((x) => ({ ...x, t: new Date(x.start).getTime() })).filter((x) => typeof x[type] === 'number' && Number.isFinite(x[type]));
+      if (type !== 'change') return new Map(all.map((x) => [x.t, x[type]]));
+      const first = Math.min(...all.map((x) => x.t));
       const began = (x) => typeof x.sum === 'number' && Math.abs(x.sum - x.change) < 1e-6;
-      return new Map(list.filter((x) => x.change >= 0 && !(x.t === first && began(x))).map((x) => [x.t, x.change]));
+      return new Map(all.filter((x) => x.change >= 0 && !(x.t === first && began(x))).map((x) => [x.t, x.change]));
     };
-    const h = rows(heat, 'change'); const w = dhw ? rows(dhw, 'change') : null; const c = cooling ? rows(cooling, 'change') : null;
-    const out = rows(outdoor, 'mean'); const r = room ? rows(room, 'mean') : null; const b = boiler ? rows(boiler, 'mean') : null;
+    const h = rows(ids.heat, 'change'); const w = ids.dhw ? rows(ids.dhw, 'change') : null; const c = ids.cooling ? rows(ids.cooling, 'change') : null;
+    const out = rows(ids.outdoor, 'mean'); const rooms = ids.rooms.map((id) => rows(id, 'mean')); const b = ids.boiler ? rows(ids.boiler, 'mean') : null;
     const days = [];
     starts.slice(0, -1).forEach((t, i) => {
       if (!h.has(t) || !out.has(t) || (w && !w.has(t))) return;
       if ((c?.get(t) || 0) > HFC_BUILDING.coolKwh || (b?.get(t) || 0) > HFC_BUILDING.boilerW) return;
       const value = h.get(t) - (w ? w.get(t) : 0);
       if (value < 0) return;
-      days.push({ t, hours: (starts[i + 1] - t) / 3600000, heat: value, outdoor: out.get(t), room: r?.has(t) ? r.get(t) : NaN });
+      const room = rooms.filter((x) => x.has(t)).map((x) => x.get(t));
+      days.push({ t, hours: (starts[i + 1] - t) / 3600000, heat: value, outdoor: out.get(t), room: room.length ? room.reduce((a, v) => a + v, 0) / room.length : NaN });
     });
     if (!days.length && !Object.keys(res).length) return null;
-    return { days, source: heating ? 'heating' : dhw ? 'total-dhw' : 'dhw', room: !!room, boiler: !!boiler };
+    return { days, ids };
   }
 
-  // Energy signature of circuit `n` (#427): undefined while the statistics load, null without the data.
-  _building(n = 1) {
-    const d = this._buildingDays(n);
-    return d ? { ...hfcEnergySignature(d.days), source: d.source, boiler: d.boiler } : d;
+  // Energy signature of the building (#427): undefined while the statistics load, null without the data. With a boiler whose power
+  // is unknown, a reliable fit is only a guide value.
+  _building() {
+    const d = this._buildingDays();
+    if (!d) return d;
+    const sig = hfcEnergySignature(d.days);
+    return { ...sig, stage: sig.stage === 'ok' && d.ids.boilerUnknown ? 'rough' : sig.stage, source: d.ids.source, boilerUnknown: d.ids.boilerUnknown };
+  }
+
+  // [value, note] of a building tile: the note goes into the label. While the statistics load "…"; without a value "–" and why.
+  _buildingTile(key) {
+    const i = this._i; const sig = this._building();
+    if (sig === undefined) return ['…', ''];
+    if (!sig) return ['–', ''];
+    const fill = (text, vars) => String(text).replace(/\{(\w+)\}/g, (_, k) => vars[k]);
+    // Number and unit stay together where the label wraps.
+    const kw = (w) => `${this._fmt(w / 1000, 1)}\u00a0kW`;
+    const diff = (k) => (this._fahrenheit() ? `${this._fmt(k * 1.8, 0)}\u00a0°F` : `${this._fmt(k, 0)}\u00a0K`);
+    if (sig.stage === 'none') {
+      const why = sig.reason === 'days' ? fill(i.building_days, { n: sig.n, need: sig.need })
+        : sig.reason === 'spread' ? fill(i.building_spread, { s: diff(sig.spread), need: diff(sig.need) }) : i.building_fit;
+      return ['–', why];
+    }
+    const rough = sig.stage === 'rough';
+    if (key === 'building_loss') {
+      return rough ? [`≈${this._fmt(sig.H, 0)} W/K`, i.building_rough] : [`≈${this._fmt(sig.H, 0)} ±${this._fmt(2 * sig.se, 0)} W/K`, `R² ${this._fmt(sig.r2, 2)}`];
+    }
+    if (key === 'building_limit') {
+      // The heating limit set in the controller of each circuit, as a reference; never used instead of the measurement.
+      const set = [...new Set(Array.from({ length: this._hcCount || 1 }, (_, x) => this._n(x ? `hc${x + 1}_heating_limit` : 'heating_limit'))
+        .filter(Number.isFinite).map((v) => this._tf(v, null)))];
+      const note = [rough ? i.building_rough : '', set.length ? fill(i.building_set, { t: `${set.join(' / ')}\u00a0${this._degree()}` }) : ''].filter(Boolean).join(' · ');
+      return [`≈${this._t(sig.limit)}`, note];
+    }
+    // Heating load at the design outdoor temperature, else at the coldest day of the statistics.
+    const design = this._cfgTemp('design_outdoor_temperature');
+    const at = Number.isFinite(design) ? design : sig.coldest;
+    const where = Number.isFinite(design) ? fill(i.building_at, { t: `${this._tf(design, null)}\u00a0${this._degree()}` }) : fill(i.building_coldest, { t: `${this._tf(sig.coldest, null)}\u00a0${this._degree()}` });
+    return [`≈${kw(sig.heating(at))}`, [where, fill(i.building_house, { p: kw(sig.loss(at)) }), rough ? i.building_rough : ''].filter(Boolean).join(' · ')];
   }
 
   // The table of the monthly COP, written while the details are open; only a changed table replaces the old one.

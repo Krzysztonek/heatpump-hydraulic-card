@@ -10243,7 +10243,7 @@
       `#427: one query of the daily statistics of the last year of complete days (${JSON.stringify(q[0])})`);
     let got = card._buildingDays();
     const ts = got.days.map((d) => d.t);
-    check(got.source === 'heating' && got.room && got.boiler && !ts.includes(today) && !ts.includes(day(30)) && !ts.includes(day(28))
+    check(got.ids.source === 'heating' && got.ids.rooms.join() === 'sensor.room' && got.ids.boiler === 'sensor.boiler' && !ts.includes(today) && !ts.includes(day(30)) && !ts.includes(day(28))
       && !ts.includes(day(4)) && !ts.includes(day(5)) && got.days.length === 26,
       `#427: today, the first day of a statistic, a reset, a day with cooling and a day with the boiler are left out (${got.days.length} days)`);
     check(got.days.every((d) => { const i = starts.indexOf(d.t); return d.hours === (starts[i + 1] - d.t) / 3600000; }) && Number.isNaN(got.days.find((d) => d.t === day(6))?.room),
@@ -10258,12 +10258,12 @@
     queries = [];
     card = mount({ entities: { outdoor: 'sensor.out', room: 'climate.living' }, tile_sources: { heat: 'sensor.ht', heat_dhw: 'sensor.hw' } }, buildingHass(rows)); card._buildingDays(); await wait(20);
     got = card._buildingDays();
-    check(got.source === 'total-dhw' && !got.room && queries.find((m) => m.type === 'recorder/statistics_during_period')?.statistic_ids.join() === 'sensor.ht,sensor.hw,sensor.out' && got.days.every((d) => Number.isNaN(d.room))
-      && near(got.days.find((d) => d.t === day(10)).heat, rows['sensor.hh'][20].change), `#427: heat total less hot water; a climate entity is no room statistic (${got.source}, ${queries.find((m) => m.type === 'recorder/statistics_during_period')?.statistic_ids})`);
+    check(got.ids.source === 'total-dhw' && !got.ids.rooms.length && queries.find((m) => m.type === 'recorder/statistics_during_period')?.statistic_ids.join() === 'sensor.ht,sensor.hw,sensor.out' && got.days.every((d) => Number.isNaN(d.room))
+      && near(got.days.find((d) => d.t === day(10)).heat, rows['sensor.hh'][20].change), `#427: heat total less hot water; a climate entity is no room statistic (${got.ids.source}, ${queries.find((m) => m.type === 'recorder/statistics_during_period')?.statistic_ids})`);
     card.remove();
     queries = [];
     card = mount({ entities: { outdoor: 'sensor.out' }, tile_sources: { heat: 'sensor.ht' } }, buildingHass(rows)); card._buildingDays(); await wait(20);
-    check(card._buildingDays().source === 'dhw', '#427: the heat total alone is marked as holding the hot water');
+    check(card._buildingDays().ids.source === 'dhw', '#427: the heat total alone is marked as holding the hot water');
     card.remove();
     card = mount({ entities: { outdoor: 'sensor.out' } }, buildingHass(rows));
     check(card._buildingDays() === null, '#427: without a heat counter there is no energy signature');
@@ -10274,6 +10274,55 @@
     card = mount(cfg, buildingHass({})); card._buildingDays(); await wait(20);
     check(card._buildingDays() === null, '#427: without statistics there is no energy signature');
     card.remove();
+    // Two circuits: the room of a day is the mean of the circuits that have one.
+    const twoRows = { ...rows, 'sensor.room2': rows['sensor.room'].map((x) => ({ ...x, mean: 23 })) };
+    card = mount({ ...cfg, hc_count: 2, entities: { ...cfg.entities, hc2_room: 'sensor.room2' } }, { ...buildingHass(twoRows), states: toStates({ ...states, 'sensor.room2': temp }) });
+    card._buildingDays(); await wait(20);
+    got = card._buildingDays();
+    check(got.ids.rooms.join() === 'sensor.room,sensor.room2' && got.days.find((d) => d.t === day(10)).room === 22,
+      `#427: the room of the house is the mean of the circuits (${got.ids.rooms}, ${got.days.find((d) => d.t === day(10))?.room})`);
+    card.remove();
+
+    // The tiles: heat loss, heating limit (with the setting of the controller) and heating load at the design temperature.
+    const tileCfg = { ...cfg, entities: { ...cfg.entities, heating_limit: 'number.limit' }, design_outdoor_temperature: -12, tiles: ['building_loss', 'building_limit', 'building_load'] };
+    const tileStates = { ...states, 'number.limit': { state: '13', attributes: { unit_of_measurement: '°C' } } };
+    const tileHass = (data) => ({ ...buildingHass(data), states: toStates(tileStates) });
+    let answer;
+    card = mount(tileCfg, { ...tileHass(rows), callWS: (m) => (m.type === 'recorder/statistics_during_period' ? new Promise((res) => { answer = () => res(rows); }) : Promise.reject(new Error('n/a'))) });
+    await wait(20);
+    const loading = Object.fromEntries(tileRows(card));
+    check(loading['Heat loss'] === '…' && loading['Heating limit'] === '…' && loading['Heating load'] === '…', `#427: the tiles say that they load (${JSON.stringify(loading)})`);
+    answer(); await wait(40);
+    let tiles = Object.fromEntries(tileRows(card));
+    check(tiles['Heat loss · R² 1.00'] === '≈200 ±0 W/K', `#427: heat loss with its uncertainty and R² (${JSON.stringify(tiles)})`);
+    check(tiles['Heating limit · set 13\u00a0°C'] === '≈16.0 °C', `#427: heating limit beside the setting of the controller (${JSON.stringify(tiles)})`);
+    check(tiles['Heating load · at -12\u00a0°C · house loss 6.6\u00a0kW'] === '≈5.6\u00a0kW', `#427: heating load and loss of the house at the design temperature (${JSON.stringify(tiles)})`);
+    card.remove();
+    queries = [];
+    card = mount({ ...tileCfg, design_outdoor_temperature: undefined }, tileHass(rows)); await wait(40);
+    tiles = Object.fromEntries(tileRows(card));
+    check(tiles['Heating load · coldest day -5\u00a0°C · house loss 5.2\u00a0kW'] === '≈4.2\u00a0kW', `#427: without a design temperature the load stands at the coldest day (${JSON.stringify(tiles)})`);
+    check(queries.filter((m) => m.type === 'recorder/statistics_during_period').length === 1, '#427: the three tiles share one query');
+    card.remove();
+    // Too few days: "–" and why; a boiler without its power makes the value a guide.
+    const few10 = Object.fromEntries(Object.entries(rows).map(([k, v]) => [k, v.slice(-11)]));
+    card = mount(tileCfg, tileHass(few10)); await wait(40);
+    tiles = Object.fromEntries(tileRows(card));
+    check(tiles['Heat loss · 8 of 21 heating days'] === '–' && tiles['Heating limit · 8 of 21 heating days'] === '–', `#427: without enough days the tiles say how many there are (${JSON.stringify(tiles)})`);
+    card.remove();
+    card = mount({ ...tileCfg, entities: { outdoor: 'sensor.out', room: 'sensor.room', boiler_state: 'sensor.boiler' } }, tileHass(rows)); await wait(40);
+    tiles = Object.fromEntries(tileRows(card));
+    check(tiles['Heat loss · guide value'] === '≈200 W/K' && tiles['Heating limit · guide value'] === '≈16.0 °C', `#427: with a boiler but no boiler power the values are guides (${JSON.stringify(tiles)})`);
+    card.remove();
+    // The editor offers the tiles where the statistics can fill them, and the design temperature once one is chosen.
+    const offered = (c) => C._tileOptions(c, C._resolve(c, hassOf(toStates(states))), hassOf(toStates(states))).options.map((o) => o.value).filter((v) => /^building_/.test(v));
+    check(offered(cfg).join() === 'building_loss,building_limit,building_load' && !offered({ tile_sources: { heat_heating: 'sensor.hh' } }).length,
+      `#427: the editor offers the building tiles only with a heat counter and an outdoor temperature (${offered(cfg)})`);
+    const names = (c) => C._formSchema(c, { options: [], names: [] }).schema.flatMap(function k(n) { return n.schema ? n.schema.flatMap(k) : [n.name]; });
+    check(names({ ...cfg, tiles: ['building_load'] }).includes('design_outdoor_temperature') && !names({ ...cfg, tiles: ['spread'] }).includes('design_outdoor_temperature')
+      && names({ ...cfg, tiles: [] }).includes('heating_limit'), '#427: the editor asks the design temperature with a building tile, and the heating limit with the circuit');
+    let refused = ''; try { new C().setConfig({ design_outdoor_temperature: 'cold' }); } catch (err) { refused = err.message; }
+    check(/design_outdoor_temperature must be/.test(refused), `#427: a design temperature must be a number or an entity (${refused})`);
   }
 
   log.push(`${checks} checks, ${fails.length} failed`);
