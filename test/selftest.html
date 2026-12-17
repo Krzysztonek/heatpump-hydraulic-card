@@ -10197,7 +10197,22 @@
     const narrow = hfcEnergySignature(season(40).map((d, i) => ({ ...d, outdoor: 2 + (i % 7), heat: ((200 * (d.room - 2 - (i % 7)) - 1000) * 24) / 1000 })));
     check(narrow.stage === 'none' && narrow.reason === 'spread' && narrow.need === 8, `#427: under 8 K of outdoor spread there is no value (${narrow.stage}, ${narrow.reason}, ${narrow.spread})`);
     const loose = hfcEnergySignature(season(40, (i) => ({ heat: ((200 * (21 + (i % 3) * 0.5 - (-5 + (i % 15))) - 1000 + (i % 2 ? 900 : -900)) * 24) / 1000 })));
-    check(loose.stage === 'rough' && loose.r2 < 0.7 && loose.se > 0, `#427: a loose fit is only a guide value (${loose.stage}, R² ${loose.r2.toFixed(2)}, ±${loose.se.toFixed(0)} W/K)`);
+    check(loose.stage === 'none' && loose.reason === 'line' && loose.r2 < 0.7 && loose.need === 0.7 && loose.used.length === 40 && loose.H === undefined,
+      `#427 A5: days that do not follow one line give no value, only their R² (${loose.stage}, ${loose.reason}, R² ${loose.r2?.toFixed(2)})`);
+    // A5: a season whose first weeks ran with other settings. Together the days scatter; from the change on they give the house back.
+    const change = Array.from({ length: 50 }, (_, i) => {
+      const outdoor = -5 + (i % 15); const H = i < 25 ? 40 : 200;
+      return { t: t0 + i * D, hours: 24, outdoor, room: 21, heat: ((H * (21 - outdoor) - (i < 25 ? -3000 : 1000)) * 24) / 1000 };
+    });
+    const mixed = hfcEnergySignature(change); const after = hfcEnergySignature(change, { from: t0 + 25 * D });
+    check(mixed.stage === 'none' && mixed.reason === 'line' && after.stage === 'ok' && after.n === 25 && near(after.H, 200) && after.from === t0 + 25 * D && after.start === t0 + 25 * D,
+      `#427 A5: the start leaves out the days before a change (${mixed.stage}/${mixed.reason} R² ${mixed.r2?.toFixed(2)}, then ${after.stage}, ${after.n} days, H ${after.H})`);
+    // A5: the heating limit counts as measured up to 5 K above the warmest heating day, beyond that it is the line extended.
+    check(exact.limitFar && near(exact.warmest, 9), `#427 A5: a heating limit 7.5 K above the warmest day is extrapolated (${exact.limit} over ${exact.warmest})`);
+    const nearLimit = hfcEnergySignature(season(40).map((d) => ({ ...d, heat: ((200 * (d.room - d.outdoor) - 2500) * 24) / 1000 })));
+    check(nearLimit.stage === 'ok' && !nearLimit.limitFar && nearLimit.limit - nearLimit.warmest < 5, `#427 A5: a heating limit near the warmest day is a value (${nearLimit.limit} over ${nearLimit.warmest})`);
+    check(hfcDateKey('2026-11-16') === '2026-11-16' && hfcDateKey(new Date(Date.UTC(2026, 10, 16))) === '2026-11-16' && hfcDateKey('2026-02-30') === '' && hfcDateKey('16.11.2026') === '' && hfcDateKey(20261116) === '',
+      '#427 A5: building_start is a calendar day, as text or as a YAML date');
     const noRoom = hfcEnergySignature(season(40).map((d) => ({ ...d, room: NaN, heat: ((200 * (20 - d.outdoor) - 1000) * 24) / 1000 })));
     check(noRoom.roomAssumed && noRoom.room === 20 && near(noRoom.H, 200) && near(noRoom.limit, 15), `#427: without a room temperature 20 °C stands for the room (${noRoom.room}, limit ${noRoom.limit})`);
     const flat = hfcEnergySignature(season(40).map((d) => ({ ...d, heat: 30 })));
@@ -10295,7 +10310,7 @@
     answer(); await wait(40);
     let tiles = Object.fromEntries(tileRows(card));
     check(tiles['Heat loss · R² 1.00'] === '≈200 ±0 W/K', `#427: heat loss with its uncertainty and R² (${JSON.stringify(tiles)})`);
-    check(tiles['Heating limit · set 13\u00a0°C'] === '≈16.0 °C', `#427: heating limit beside the setting of the controller (${JSON.stringify(tiles)})`);
+    check(tiles['Heating limit · guide value · set 13\u00a0°C'] === '≈16.0 °C', `#427: heating limit beside the setting of the controller, 7 K above the warmest day a guide (${JSON.stringify(tiles)})`);
     check(tiles['Heating load · at -12\u00a0°C · house loss 6.6\u00a0kW'] === '≈5.6\u00a0kW', `#427: heating load and loss of the house at the design temperature (${JSON.stringify(tiles)})`);
     card.remove();
     queries = [];
@@ -10323,6 +10338,31 @@
       && names({ ...cfg, tiles: [] }).includes('heating_limit'), '#427: the editor asks the design temperature with a building tile, and the heating limit with the circuit');
     let refused = ''; try { new C().setConfig({ design_outdoor_temperature: 'cold' }); } catch (err) { refused = err.message; }
     check(/design_outdoor_temperature must be/.test(refused), `#427: a design temperature must be a number or an entity (${refused})`);
+
+    // A5: building_start leaves out the days before it, by the calendar day of the Home Assistant time zone.
+    const dayKey = (t) => new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: hassOf(toStates(states)).config?.time_zone }).format(t);
+    card = mount({ ...tileCfg, building_start: dayKey(day(15)) }, tileHass(rows)); await wait(40);
+    tiles = Object.fromEntries(tileRows(card));
+    check(tiles['Heat loss · 13 of 21 heating days'] === '–' && card._building().start === day(15) && card._building().from === day(15),
+      `#427 A5: from building_start on, 13 of the 26 heating days are left (${JSON.stringify(tiles)})`);
+    card.remove();
+    card = mount({ ...tileCfg, building_start: '2099-01-01' }, tileHass(rows)); await wait(40);
+    tiles = Object.fromEntries(tileRows(card));
+    check(tiles['Heat loss · 0 of 21 heating days'] === '–', `#427 A5: a start after the last day leaves no day (${JSON.stringify(tiles)})`);
+    card.remove();
+    // A5: days that scatter around the line give no value, but a hint.
+    const scatter = { ...rows, 'sensor.hh': rows['sensor.hh'].map((x, n) => (n < 3 ? x : { ...x, change: x.change + (n % 2 ? 21.6 : -21.6) })) };
+    card = mount(tileCfg, tileHass(scatter)); await wait(40);
+    tiles = Object.fromEntries(tileRows(card));
+    const scatterKey = Object.keys(tiles).find((k) => /^Heat loss · days scatter \(R² 0\.\d\d\)$/.test(k));
+    check(scatterKey && tiles[scatterKey] === '–' && Object.keys(tiles).some((k) => /^Heating limit · days scatter/.test(k)) && Object.keys(tiles).some((k) => /^Heating load · days scatter/.test(k)),
+      `#427 A5: below R² 0.7 the tiles show no value and say that the days scatter (${JSON.stringify(tiles)})`);
+    card.remove();
+    check(names({ ...cfg, tiles: ['building_loss'] }).includes('building_start') && !names({ ...cfg, tiles: ['spread'] }).includes('building_start')
+      && names({ ...cfg, tiles: ['spread'], building_start: '2026-11-16' }).includes('building_start'), '#427 A5: the editor asks the start with a building tile, or once it is set');
+    refused = ''; try { new C().setConfig({ building_start: '16.11.2026' }); } catch (err) { refused = err.message; }
+    let accepted = true; try { new C().setConfig({ building_start: '2026-11-16' }); } catch (err) { accepted = !/building_start/.test(err.message); }
+    check(/building_start must be a date/.test(refused) && accepted, `#427 A5: building_start must be a date (${refused})`);
 
     // The energy signature in the details: behind a button, asked only once it is opened, loading in words, then the chart.
     queries = [];
@@ -10353,6 +10393,7 @@
     check(['pv-low', 'pv-mid', 'pv-high'].every((c) => svg.querySelector(`.sg-pt.${c}`)) && /PV yield/.test(box().querySelector('.sg-legend').textContent),
       '#427: the PV yield of the day colours its point, relative to the best day');
     check(/26 heating days from .* outdoor -5\.0\u00a0°C to 9\.0\u00a0°C, room 21\.0\u00a0°C/.test(box().textContent), `#427: the footer names the days, the outdoor range and the room (${box().querySelector('p')?.textContent})`);
+    check(/The heating limit lies 7\u00a0K above the warmest heating day \(9\.0\u00a0°C\)/.test(box().textContent), `#427 A5: the footer says how far the heating limit is extended (${box().textContent})`);
     check(queries.filter((m) => m.type === 'recorder/statistics_during_period').length === 1 && queries.find((m) => m.type === 'recorder/statistics_during_period').statistic_ids.includes('sensor.pv'),
       '#427: one query, with the PV power');
     card.style.display = 'block'; card.style.width = '320px'; await wait(20);
@@ -10364,6 +10405,27 @@
     card = mount({ ...sigCfg, entities: { ...sigCfg.entities, pv: undefined } }, tileHass(few10)); await wait(10);
     card.shadowRoot.getElementById('d-sig-btn').click(); await wait(40);
     check(/Not enough data yet: 8 of 21 heating days/.test(card.shadowRoot.getElementById('d-sig').textContent), `#427: without enough days the signature says what is missing (${card.shadowRoot.getElementById('d-sig').textContent})`);
+    card.remove();
+    // A5: days that scatter are drawn without a line or values, with the hint to set building_start; a set start is named.
+    card = mount({ ...sigCfg, entities: { ...sigCfg.entities, pv: undefined } }, tileHass(scatter)); await wait(10);
+    card.shadowRoot.getElementById('d-sig-btn').click(); await wait(40);
+    let sgBox = card.shadowRoot.getElementById('d-sig'); let sgSvg = sgBox.querySelector('svg.sig');
+    check(sgSvg && sgSvg.querySelectorAll('.sg-pt').length === 26 && !sgSvg.querySelector('.sg-fit, .sg-loss, .sg-gains, .sg-mark') && !/heating limit ≈/.test(sgSvg.getAttribute('aria-label'))
+      && /do not follow one line yet \(R² 0\.\d\d, 0\.7 needed\).*building_start/.test(sgSvg.getAttribute('aria-label')) && /do not follow one line yet/.test(sgBox.querySelector('p')?.textContent)
+      && !/house loss/.test(sgBox.querySelector('.sg-legend').textContent),
+      `#427 A5: scattered days are points without a line, and the hint comes first (${sgBox.textContent})`);
+    card.remove();
+    card = mount({ ...sigCfg, entities: { ...sigCfg.entities, pv: undefined }, building_start: dayKey(day(15)) }, tileHass(rows)); await wait(10);
+    card.shadowRoot.getElementById('d-sig-btn').click(); await wait(40);
+    sgBox = card.shadowRoot.getElementById('d-sig');
+    check(/Not enough data yet: 13 of 21 heating days/.test(sgBox.textContent), `#427 A5: the start counts in the details as well (${sgBox.textContent})`);
+    card.remove();
+    card = mount({ ...sigCfg, entities: { ...sigCfg.entities, pv: undefined }, building_start: dayKey(day(27)) }, tileHass(rows)); await wait(10);
+    card.shadowRoot.getElementById('d-sig-btn').click(); await wait(40);
+    sgBox = card.shadowRoot.getElementById('d-sig');
+    const startText = new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(Date.parse(`${dayKey(day(27))}T12:00:00Z`));
+    check(sgBox.querySelector('svg.sig') && sgBox.textContent.includes(`Days before ${startText} are left out (building_start).`)
+      && sgBox.querySelectorAll('svg.sig .sg-pt').length === 25, `#427 A5: the footer names the start, and days before it are not drawn (${sgBox.textContent})`);
     card.remove();
     card = mount({ entities: { outdoor: 'sensor.out' }, details_open: true }, tileHass(rows)); await wait(10);
     check(!card.shadowRoot.getElementById('d-sig-btn'), '#427: without a heat counter the details have no energy signature');
