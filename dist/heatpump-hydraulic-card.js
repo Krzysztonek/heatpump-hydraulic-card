@@ -5296,8 +5296,10 @@ class HeatpumpFlowCard extends HTMLElement {
         },
       ],
       // Keys of circuits 2 to 6 reuse the labels of circuit 1 (hc2_flow → hc_flow, hc2_room → room).
-      // A switch point is entered in the unit of the installation (#625), its label names that unit.
-      computeLabel: (s) => ([...HFC_SWITCH_POINTS, 'design_outdoor_temperature'].includes(s.name) && opts.fahrenheit && L[s.name] ? L[s.name].replace('°C', '°F') : null)
+      // A switch point is entered in the unit of the installation (#625), its label names that unit; so do the design outdoor
+      // temperature and the heating limit set in the controller of each circuit (#427).
+      computeLabel: (s) => (opts.fahrenheit && [...HFC_SWITCH_POINTS, 'design_outdoor_temperature', 'heating_limit'].includes(String(s.name).replace(/^hc[2-6]_(?=heating_limit$)/, ''))
+        && (L[s.name] || L[String(s.name).replace(/^hc[2-6]_/, '')]) ? (L[s.name] || L[String(s.name).replace(/^hc[2-6]_/, '')]).replace('°C', '°F') : null)
         || L[s.name] || L[String(s.name).replace(/^hc[2-6]_/, 'hc_')] || L[String(s.name).replace(/^hc[2-6]_/, '')]
         || hfcBuiltin(HFC_I18N, langIn(HFC_I18N)).det[s.name] || s.name,
       L,

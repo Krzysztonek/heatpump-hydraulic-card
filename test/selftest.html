@@ -10363,6 +10363,11 @@
     refused = ''; try { new C().setConfig({ building_start: '16.11.2026' }); } catch (err) { refused = err.message; }
     let accepted = true; try { new C().setConfig({ building_start: '2026-11-16' }); } catch (err) { accepted = !/building_start/.test(err.message); }
     check(/building_start must be a date/.test(refused) && accepted, `#427 A5: building_start must be a date (${refused})`);
+    // On a °F installation the labels of the design temperature and of the heating limit of every circuit name °F.
+    const fLabel = C._formSchema({ ...cfg, tiles: ['building_load'] }, undefined, { fahrenheit: true }).computeLabel;
+    const cLabel = C._formSchema({ ...cfg, tiles: ['building_load'] }).computeLabel;
+    check(['heating_limit', 'hc2_heating_limit', 'hc6_heating_limit', 'design_outdoor_temperature'].every((n) => /°F/.test(fLabel({ name: n })) && !/°C/.test(fLabel({ name: n })) && /°C/.test(cLabel({ name: n }))),
+      `#427: °F in the labels of the heating limit and the design temperature (${fLabel({ name: 'hc2_heating_limit' })}, ${cLabel({ name: 'heating_limit' })})`);
 
     // The energy signature in the details: behind a button, asked only once it is opened, loading in words, then the chart.
     queries = [];
