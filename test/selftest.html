@@ -10204,23 +10204,32 @@
     // Every language, on a wide and a narrow card: the value ends inside the house and keeps the gap to the (clipped) name.
     const langs = Object.keys(HFC_I18N).filter((lang) => lang !== 'xx' && HFC_I18N[lang].target);
     const bad = [];
-    for (const width of [560, 380]) {
+    // A wider font (here letter spacing, on CI the fonts of Linux) makes the name yield, never the value (Firefox on CI, 17 December).
+    for (const [width, spacing] of [[560, ''], [380, ''], [560, '1.5px']]) {
       for (const lang of langs) {
         c = mount({ ...cfg, language: lang }, hassOf(toStates({ ...states, 'sensor.r3': ['22.6', '°C'] })));
-        c.style.display = 'block'; c.style.width = `${width}px`; await wait(30); c.hass = hassOf(toStates({ ...states, 'sensor.r3': ['22.6', '°C'] })); await wait(10);
+        c.style.display = 'block'; c.style.width = `${width}px`; c.style.letterSpacing = spacing; await wait(30); c.hass = hassOf(toStates({ ...states, 'sensor.r3': ['22.6', '°C'] })); await wait(10);
         const house = c.shadowRoot.querySelector('.house').getBBox();
         for (const s of ['2', '3']) {
           const v = q(c, `t-house-room${s}`).getBBox(); const name = q(c, `house-row${s}`).querySelector('.house-row-name');
           const clip = /polygon\([^,]+, ([\d.]+)px /.exec(getComputedStyle(name).clipPath); const nb = name.getBBox();
           const nameEnd = nb.x + Math.min(nb.width, clip ? Number(clip[1]) : Infinity);
           if (!q(c, `t-house-room${s}`).querySelector('.house-target') || v.x < nameEnd + 2 || v.x + v.width > house.x + house.width) {
-            bad.push(`${lang} ${width}: ${txt(c, `t-house-room${s}`)} ${v.x.toFixed(1)} after ${nameEnd.toFixed(1)}`);
+            bad.push(`${lang} ${width}${spacing ? ' wide' : ''}: ${txt(c, `t-house-room${s}`)} ${v.x.toFixed(1)} after ${nameEnd.toFixed(1)}`);
           }
         }
         c.remove();
       }
     }
     check(langs.length >= 11 && bad.length === 0, `#315: the named target fits beside the name in ${langs.length} languages (${bad.join(' | ')})`);
+    // The name yields only as much as the value needs: at the target the row keeps its name column.
+    c = mount({ ...cfg, hc2_name: 'Attic north wing' }, hassOf(toStates({ ...states, 'sensor.r2': ['20.0', '°C'] })));
+    c.style.display = 'block'; c.style.width = '560px'; c.style.letterSpacing = '1.5px'; await wait(30); c.hass = hassOf(toStates({ ...states, 'sensor.r2': ['20.0', '°C'] })); await wait(10);
+    const atTarget = q(c, 'house-row2').querySelector('.house-row-name').textContent;
+    c.hass = hassOf(toStates(states)); await wait(20);
+    const offTarget = q(c, 'house-row2').querySelector('.house-row-name').textContent;
+    check(offTarget.endsWith('…') && offTarget.length < atTarget.length, `#315: the name gives way to the named target and takes its room back at the target (${atTarget} / ${offTarget})`);
+    c.remove();
     // narrow_focus: a one-line row has no room for the target beside its large value; a two-line row has it.
     c = mount({ ...cfg, narrow_focus: true }, hassOf(toStates(states)));
     c.style.display = 'block'; c.style.width = '380px'; await wait(30); c.hass = hassOf(toStates(states)); await wait(10);

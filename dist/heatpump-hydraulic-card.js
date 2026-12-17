@@ -6798,7 +6798,15 @@ class HeatpumpFlowCard extends HTMLElement {
     for (const el of svg.querySelectorAll('text[data-fit]')) {
       // The name column of the room overview is as wide as its clip, which depends on the layout (data-fit="clip").
       const clip = el.dataset.fit === 'clip' && /^polygon\([^,]+, ([\d.]+)px /.exec(getComputedStyle(el).clipPath);
-      const max = clip ? Number(clip[1]) : parseFloat(el.dataset.fit);
+      let max = clip ? Number(clip[1]) : parseFloat(el.dataset.fit);
+      // A value of the same line that reaches into the column, such as a named target (#315) in a wide theme font, takes the room it
+      // needs: the name a user wrote yields, the card's words and values do not. A value moved to a line of its own does not count.
+      const value = clip && el.parentNode?.querySelector('.house-row-value');
+      if (value && value.textContent && getComputedStyle(value).transform === 'none') {
+        let left = NaN; try { left = value.getBBox().x; } catch (err) { /* not laid out */ }
+        const room = left - parseFloat(el.getAttribute('x')) - HFC_LABEL_GAP - 1;
+        if (Number.isFinite(room)) max = Math.max(24, Math.min(max, room));
+      }
       if (max > 0) this._fitText(el, max);
     }
   }
