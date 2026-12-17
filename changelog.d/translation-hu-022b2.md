@@ -1,0 +1,1 @@
+- Hungarian: the texts of 0.22.0-beta.2 (hydraulic separator, boiler in parallel, bivalence points, further rooms and the run comparison), by lzolka (#560).
