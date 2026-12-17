@@ -4847,6 +4847,53 @@ const HFC_HISTORY_COUNT = { periods: ['today', 'yesterday', 'week'], grace: 60 }
 const HFC_RUN_SIGNAL = { values: ['auto', 'units', 'power'], unitW: 50, dip: 2, min: 1 };
 // The comparison of heating runs looks back this many days when the timeline window holds fewer than two earlier runs (#616).
 const HFC_RUN_COMPARE = { days: 7 };
+// Heat loss of the building (#427), from the daily statistics of up to `days` complete days: a heating day has at least `minHeat` kWh
+// of heat for heating and a mean outdoor temperature below `maxOutdoor` °C (milder days carry mostly gains and stored heat). A value
+// needs `minDays` such days spread over `minSpread` K of outdoor temperature; below an R² of `minR2` it is only a guide value. A
+// day on which the boiler ran (`boiler_power` above `boilerW` on average) or the heat pump cooled (more than `coolKwh`) is left out;
+// a day without a room temperature takes the mean of the days with one, or `roomRef` °C when no day has one.
+const HFC_BUILDING = { days: 365, minHeat: 0.5, maxOutdoor: 14, minDays: 21, minSpread: 8, minR2: 0.7, boilerW: 50, coolKwh: 0.1, roomRef: 20 };
+
+// Energy signature of the building (#427): one line over the heating days, mean heating power P = H × (room − outdoor) − G.
+// `days`: [{ t, hours, heat (kWh), outdoor (°C), room (°C or NaN) }]. H is the heat loss coefficient in W/K, G the free heat in W
+// (people, appliances, the mean sun and what the line does not explain). `room` is the mean room temperature of the heating days
+// (`roomRef` without one); the heating limit is where the line reaches zero at that room, `heating(t)` the heat the heating has to
+// deliver at outdoor t, `loss(t)` the loss of the house without the free heat (comparable with a calculation to EN 12831).
+// `stage`: 'none' (with `reason` 'days', 'spread' or 'fit'), 'rough' or 'ok'.
+const hfcEnergySignature = (days, opts = {}) => {
+  const o = { ...HFC_BUILDING, ...opts };
+  const used = (days || []).filter((d) => d && [d.t, d.heat, d.outdoor, d.hours].every(Number.isFinite) && d.hours > 0
+    && d.heat >= o.minHeat && d.outdoor < o.maxOutdoor).map((d) => ({ ...d, room: Number.isFinite(d.room) ? d.room : NaN }))
+    .sort((a, b) => a.t - b.t);
+  const n = used.length;
+  const outs = used.map((d) => d.outdoor);
+  const spread = n ? Math.max(...outs) - Math.min(...outs) : 0;
+  const measured = used.filter((d) => Number.isFinite(d.room));
+  const room = measured.length ? measured.reduce((a, d) => a + d.room, 0) / measured.length : o.roomRef;
+  // The coldest mean of two days in a row, a hint for the design outdoor temperature.
+  let coldest2 = NaN;
+  used.forEach((d, i) => {
+    const next = used[i + 1];
+    if (next && Math.abs(next.t - d.t - d.hours * 3600000) < 60000) coldest2 = Math.min(Number.isFinite(coldest2) ? coldest2 : Infinity, (d.outdoor + next.outdoor) / 2);
+  });
+  const base = { n, spread, room, roomAssumed: measured.length < n, coldest: n ? Math.min(...outs) : NaN, coldest2, from: used[0]?.t, to: used[n - 1]?.t };
+  if (n < o.minDays) return { ...base, stage: 'none', reason: 'days', need: o.minDays };
+  if (spread < o.minSpread) return { ...base, stage: 'none', reason: 'spread', need: o.minSpread };
+  const xs = used.map((d) => (Number.isFinite(d.room) ? d.room : room) - d.outdoor); const ys = used.map((d) => (d.heat * 1000) / d.hours);
+  const mx = xs.reduce((a, v) => a + v, 0) / n; const my = ys.reduce((a, v) => a + v, 0) / n;
+  const sxx = xs.reduce((a, v) => a + (v - mx) ** 2, 0);
+  const sxy = xs.reduce((a, v, i) => a + (v - mx) * (ys[i] - my), 0);
+  const syy = ys.reduce((a, v) => a + (v - my) ** 2, 0);
+  const H = sxx > 0 ? sxy / sxx : NaN;
+  if (!(H > 0) || !(syy > 0)) return { ...base, stage: 'none', reason: 'fit' };
+  const G = H * mx - my;
+  const sse = ys.reduce((a, v, i) => a + (v - (H * xs[i] - G)) ** 2, 0);
+  const r2 = 1 - sse / syy;
+  const se = Math.sqrt(sse / (n - 2) / sxx);
+  const heating = (t) => Math.max(0, H * (room - t) - G);
+  const loss = (t) => H * (room - t);
+  return { ...base, stage: r2 < o.minR2 ? 'rough' : 'ok', H, se, G, r2, limit: room - G / H, heating, loss, used };
+};
 
 /* ------------------------------------------------------------------ */
 /* Card                                                                */
@@ -8562,6 +8609,64 @@ class HeatpumpFlowCard extends HTMLElement {
       const e = energy.get(t); const sum = heat.reduce((a, m) => a + m.get(t), 0); const h = ids.heat.length ? sum : sum + e;
       return { t, heat: h, energy: e, cop: e > 0 && h >= 0 ? h / e : NaN, estimated: !ids.heat.length };
     });
+  }
+
+  // Heating days for the energy signature (#427) of circuit `n`, from one query of the daily statistics of the last HFC_BUILDING.days
+  // complete days: [{ t, hours, heat, outdoor, room }], plus how the heat was found. Heat is the heating heat counter; without one, the
+  // heat total less the hot-water counter, or the heat total alone (`dhw`: the hot water is in it, the free heat comes out too low).
+  // Left out: a day whose change is negative (a reset), the day a counter's statistics began (its first row, when its sum equals its
+  // change: part of the day is missing), a day with cooling and a day on which the boiler ran. A day of 23 or 25 hours counts with its
+  // real length. The room is the circuit's room temperature, if it keeps statistics; climate entities do not. Undefined while it
+  // loads, null without a heat counter or an outdoor temperature, or without statistics.
+  _buildingDays(n = 1) {
+    const counter = (key) => {
+      const id = this._tileMap?.[key]?.total;
+      return id && ['total', 'total_increasing'].includes(this._hass?.states[id]?.attributes?.state_class) ? id : null;
+    };
+    const measured = (key) => {
+      const id = this._e?.[key];
+      return id && !hfcTempAttr(id, key) && this._hass?.states[id]?.attributes?.state_class === 'measurement' ? id : null;
+    };
+    const heating = counter('heat_heating'); const total = heating ? null : counter('heat'); const dhw = total ? counter('heat_dhw') : null;
+    const heat = heating || total; const outdoor = measured('outdoor');
+    if (!heat || !outdoor) return null;
+    const room = measured(this._roomKey(n)); const cooling = counter('heat_cooling');
+    const boilerId = this._e?.boiler_power; const boiler = boilerId && this._hass?.states[boilerId]?.attributes?.state_class === 'measurement' ? boilerId : null;
+    // A year of midnights takes some hundred time zone conversions: worked out once a day.
+    const { y, m, d } = this._calendar(); const day = `${y}-${m}-${d}`;
+    if (this._buildingStarts?.day !== day) this._buildingStarts = { day, starts: this._dayStarts(HFC_BUILDING.days) };
+    const { starts } = this._buildingStarts;
+    const ids = [heat, dhw, cooling, outdoor, room, boiler].filter(Boolean);
+    const res = this._wsCached(`building|${ids.join(',')}|${starts[0]}`, {
+      type: 'recorder/statistics_during_period', start_time: new Date(starts[0]).toISOString(), end_time: new Date(starts[starts.length - 1]).toISOString(),
+      statistic_ids: ids, period: 'day', types: ['change', 'sum', 'mean'], units: { energy: 'kWh', temperature: '°C', power: 'W' },
+    }, (r) => r || null);
+    if (!res) return res;
+    const rows = (id, type) => {
+      const list = (res[id] || []).map((x) => ({ ...x, t: new Date(x.start).getTime() })).filter((x) => typeof x[type] === 'number' && Number.isFinite(x[type]));
+      if (type !== 'change') return new Map(list.map((x) => [x.t, x[type]]));
+      const first = Math.min(...list.map((x) => x.t));
+      const began = (x) => typeof x.sum === 'number' && Math.abs(x.sum - x.change) < 1e-6;
+      return new Map(list.filter((x) => x.change >= 0 && !(x.t === first && began(x))).map((x) => [x.t, x.change]));
+    };
+    const h = rows(heat, 'change'); const w = dhw ? rows(dhw, 'change') : null; const c = cooling ? rows(cooling, 'change') : null;
+    const out = rows(outdoor, 'mean'); const r = room ? rows(room, 'mean') : null; const b = boiler ? rows(boiler, 'mean') : null;
+    const days = [];
+    starts.slice(0, -1).forEach((t, i) => {
+      if (!h.has(t) || !out.has(t) || (w && !w.has(t))) return;
+      if ((c?.get(t) || 0) > HFC_BUILDING.coolKwh || (b?.get(t) || 0) > HFC_BUILDING.boilerW) return;
+      const value = h.get(t) - (w ? w.get(t) : 0);
+      if (value < 0) return;
+      days.push({ t, hours: (starts[i + 1] - t) / 3600000, heat: value, outdoor: out.get(t), room: r?.has(t) ? r.get(t) : NaN });
+    });
+    if (!days.length && !Object.keys(res).length) return null;
+    return { days, source: heating ? 'heating' : dhw ? 'total-dhw' : 'dhw', room: !!room, boiler: !!boiler };
+  }
+
+  // Energy signature of circuit `n` (#427): undefined while the statistics load, null without the data.
+  _building(n = 1) {
+    const d = this._buildingDays(n);
+    return d ? { ...hfcEnergySignature(d.days), source: d.source, boiler: d.boiler } : d;
   }
 
   // The table of the monthly COP, written while the details are open; only a changed table replaces the old one.
