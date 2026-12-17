@@ -24,7 +24,9 @@
         "custom_components/lambda_heat_pumps/lambda_modbus/enums.py",
         "custom_components/lambda_heat_pumps/sensor.py",
         "custom_components/lambda_heat_pumps/climate.py",
-        "custom_components/lambda_heat_pumps/translations/en.json"
+        "custom_components/lambda_heat_pumps/translations/en.json",
+        "custom_components/lambda_heat_pumps/number.py",
+        "custom_components/lambda_heat_pumps/entity.py"
       ]
     }
   ]
