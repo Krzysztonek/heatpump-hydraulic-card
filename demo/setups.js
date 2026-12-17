@@ -183,6 +183,28 @@ const brineMinSim = (setup, msg) => {
   }
   return Promise.resolve({ [id]: rows });
 };
+// Simulated daily statistics of a house for the energy signature (#427): a year of outdoor means from about −2 °C in January to
+// 20 °C in July with weather on top, a room near 21 °C, and the heat of a house of 180 W/K with 0.9 kW of free heat, give or take
+// what the sun and the wind do on the day.
+const buildingSim = (setup, msg) => {
+  const b = setup.building;
+  if (!b || !(msg.statistic_ids || []).includes(b.heat)) return Promise.reject(new Error('not simulated'));
+  const day = 86400000; const out = { [b.heat]: [], [b.outdoor]: [], ...(b.room ? { [b.room]: [] } : {}) };
+  const end = msg.end_time ? Date.parse(msg.end_time) : Date.now();
+  let sum = 0;
+  // Local midnights, as the card asks them: a step of 24 hours would drift by the hour of daylight saving time.
+  for (let d = new Date(msg.start_time), n = 0; d.getTime() < end; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1), n++) {
+    const t = d.getTime(); const next = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime(); const doy = (t - new Date(d.getFullYear(), 0, 1).getTime()) / day;
+    const outdoor = 9 - 11 * Math.cos((2 * Math.PI * (doy - 15)) / 365) + 3 * Math.sin(n * 1.7) + 2 * Math.sin(n * 0.37);
+    const room = 21 + 0.3 * Math.sin(n * 0.9);
+    const kwh = Math.max(0, (180 * (room - outdoor) - 900 + 260 * Math.sin(n * 2.3)) * ((next - t) / 3600000) / 1000);
+    sum += kwh;
+    out[b.heat].push({ start: t, end: next, change: Math.round(kwh * 10) / 10, sum: Math.round((5000 + sum) * 10) / 10 });
+    out[b.outdoor].push({ start: t, end: next, mean: Math.round(outdoor * 10) / 10 });
+    if (b.room) out[b.room].push({ start: t, end: next, mean: Math.round(room * 10) / 10 });
+  }
+  return Promise.resolve(out);
+};
 // HeishaMon (Panasonic Aquarea): no operating-mode entity, valve as Room/Tank, flow in L/min, power in W.
 const hmStates = (s) => ({
   'sensor.panasonic_heat_pump_main_heat_pump_model': 'WH-MDC05J3E5 5 1ph HP',
@@ -380,7 +402,7 @@ const luxtronikStates = (s) => ({
   'sensor.luxtronik2_heat_amount_flow_rate': [{ heat: '1520', dhw: '1280', defrost: '1480', idle: '0' }[s], 'l/h'],
   'sensor.luxtronik2_heat_source_flow_rate': [{ heat: '2350', dhw: '2350', defrost: '2350', idle: '0' }[s], 'l/h'],
   'sensor.luxtronik2_heat_source_input_temperature': ['9.4', '°C'], 'sensor.luxtronik2_heat_source_output_temperature': [{ heat: '6.1', dhw: '6.4', defrost: '7.0', idle: '9.3' }[s], '°C'],
-  'sensor.luxtronik2_outdoor_temperature': ['7.8', '°C'], 'sensor.luxtronik2_dhw_temperature': [{ heat: '49.2', dhw: '50.4', defrost: '49.0', idle: '49.6' }[s], '°C'],
+  'sensor.luxtronik2_outdoor_temperature': { state: '7.8', attributes: { unit_of_measurement: '°C', state_class: 'measurement' } }, 'sensor.luxtronik2_dhw_temperature': [{ heat: '49.2', dhw: '50.4', defrost: '49.0', idle: '49.6' }[s], '°C'],
   'number.luxtronik2_dhw_target_temperature': ['50', '°C'], 'select.luxtronik2_heating_mode': 'Automatic',
   'sensor.luxtronik2_current_power_consumption': [{ heat: '1180', dhw: '1790', defrost: '1010', idle: '0' }[s], 'W'],
   'sensor.luxtronik2_current_heat_output': [{ heat: '5260', dhw: '6930', defrost: '0', idle: '0' }[s], 'W'],
@@ -388,7 +410,7 @@ const luxtronikStates = (s) => ({
   'sensor.luxtronik2_flow_in_circuit1_temperature': [{ heat: '33.1', dhw: '31.5', defrost: '31.9', idle: '30.2' }[s], '°C'],
   'sensor.luxtronik2_flow_in_circuit1_target_temperature': ['33.5', '°C'],
   'sensor.luxtronik2_flow_in_circuit2_temperature': ['5.0', '°C'], 'sensor.luxtronik2_flow_in_circuit2_target_temperature': ['0.0', '°C'],
-  'sensor.luxtronik2_room_thermostat_temperature': ['21.4', '°C'], 'sensor.luxtronik2_room_thermostat_temperature_target': ['21.5', '°C'],
+  'sensor.luxtronik2_room_thermostat_temperature': { state: '21.4', attributes: { unit_of_measurement: '°C', state_class: 'measurement' } }, 'sensor.luxtronik2_room_thermostat_temperature_target': ['21.5', '°C'],
   'sensor.luxtronik2_hot_gas_temperature': [{ heat: '68.2', dhw: '81.5', defrost: '44.0', idle: '24.1' }[s], '°C'],
   'sensor.luxtronik2_suction_compressor_temperature': [{ heat: '5.9', dhw: '6.6', defrost: '2.0', idle: '9.1' }[s], '°C'],
   'sensor.luxtronik2_overheating_temperature': [{ heat: '5.2', dhw: '5.8', defrost: '3.1', idle: '0.0' }[s], 'K'],
@@ -699,9 +721,11 @@ const setups = [
     states: luxtronikStates,
     registry: Object.fromEntries(Object.entries(luxtronikReg).map(([id, tk]) => [id, { platform: 'luxtronik2', translation_key: tk }])),
     config: {
-      preset: 'luxtronik', title: 'Alpha Innotec WWC', source_type: 'water',
-      tiles: ['cop_heating:total', 'cop_dhw:total', 'energy_heating:total', 'heat:total', 'hours:total', 'spread'],
+      preset: 'luxtronik', title: 'Alpha Innotec WWC', source_type: 'water', design_outdoor_temperature: -14,
+      tiles: ['cop_heating:total', 'cop_dhw:total', 'energy_heating:total', 'heat:total', 'hours:total', 'spread', 'building_loss', 'building_limit', 'building_load'],
     },
+    // A simulated heating season for the energy signature of the building (#427).
+    building: { heat: 'sensor.luxtronik2_heat_amount_heating', outdoor: 'sensor.luxtronik2_outdoor_temperature', room: 'sensor.luxtronik2_room_thermostat_temperature' },
   },
   {
     name: 'Wolf CHA (wolf_smartset)', sub: 'wolf_smartset integration, German entity ids found by translation key, buffer from the header sensor',
