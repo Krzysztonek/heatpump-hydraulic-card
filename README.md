@@ -66,7 +66,7 @@ Which preset should come next? Vote in the [poll](https://github.com/Sturmi77/he
 
 ## Current status
 
-The current release is **[0.22.0](https://github.com/Sturmi77/heatpump-hydraulic-card/releases/tag/v0.22.0)**: a heating run compared with earlier runs in the timeline, a gas boiler in parallel through a hydraulic separator, a second unit at the buffer, further room temperatures, the COP per month, the lowest brine of the season, installations in °F, new presets for Vaillant over ebusd (arotherm-genia-ebusd and vaillant-ebus), Daikin Altherma 4 and LG Therma V R290, and Hungarian and Japanese. What changed is in the [release notes](https://github.com/Sturmi77/heatpump-hydraulic-card/releases) and the [changelog](CHANGELOG.md), what comes next in the [development plan](docs/ROADMAP.md). Reports from real installations help most, above all for the presets marked *untested*: the [call for testers](https://github.com/Sturmi77/heatpump-hydraulic-card/discussions/453).
+The current release is **[0.23.0](https://github.com/Sturmi77/heatpump-hydraulic-card/releases/tag/v0.23.0)**: the heat loss of the house in W/K, its heating limit and the heating load at the design outdoor temperature, worked out from the daily statistics of Home Assistant and shown with the energy signature behind them, plus a series buffer with sensors of its own and the room target named in the house. What changed is in the [release notes](https://github.com/Sturmi77/heatpump-hydraulic-card/releases) and the [changelog](CHANGELOG.md), what comes next in the [development plan](docs/ROADMAP.md). Reports from real installations help most, above all for the presets marked *untested*: the [call for testers](https://github.com/Sturmi77/heatpump-hydraulic-card/discussions/453).
 
 ## Features
 
@@ -156,15 +156,15 @@ The card follows the Home Assistant language. Built in, and how complete (genera
 | Language | Card texts | Editor |
 |---|---|---|
 | Deutsch (`de`) | 100 % | 100 % |
-| Polski (`pl`) | 85 % (35 missing) | 83 % (54 missing) |
-| Slovenčina (`sk`) | 99 % (1 missing) | 100 % |
-| Čeština (`cs`) | 99 % (1 missing) | 100 % |
-| Nederlands (`nl`) | 99 % (1 missing) | 100 % |
-| Lietuvių (`lt`) | 99 % (1 missing) | 100 % |
-| Türkçe (`tr`) | 99 % (2 missing) | 100 % |
-| Slovenščina (`sl`) | 93 % (16 missing) | 92 % (24 missing) |
-| Magyar (`hu`) | 99 % (1 missing) | 100 % |
-| 日本語 (`ja`) | 98 % (4 missing) | 97 % (9 missing) |
+| Polski (`pl`) | 73 % (72 missing) | 82 % (60 missing) |
+| Slovenčina (`sk`) | 86 % (38 missing) | 98 % (6 missing) |
+| Čeština (`cs`) | 86 % (38 missing) | 98 % (6 missing) |
+| Nederlands (`nl`) | 86 % (38 missing) | 98 % (6 missing) |
+| Lietuvių (`lt`) | 86 % (38 missing) | 98 % (6 missing) |
+| Türkçe (`tr`) | 85 % (39 missing) | 98 % (6 missing) |
+| Slovenščina (`sl`) | 80 % (53 missing) | 91 % (30 missing) |
+| Magyar (`hu`) | 86 % (38 missing) | 98 % (6 missing) |
+| 日本語 (`ja`) | 84 % (41 missing) | 95 % (15 missing) |
 <!-- /coverage:languages -->
 
 Your own wording or another language with `texts` ([custom texts](docs/CONFIGURATION.md#custom-texts-and-languages)); a new built-in language for everybody, editor included: [docs/TRANSLATING.md](docs/TRANSLATING.md).
