@@ -6898,7 +6898,15 @@ class HeatpumpFlowCard extends HTMLElement {
     for (const el of svg.querySelectorAll('text[data-fit]')) {
       // The name column of the room overview is as wide as its clip, which depends on the layout (data-fit="clip").
       const clip = el.dataset.fit === 'clip' && /^polygon\([^,]+, ([\d.]+)px /.exec(getComputedStyle(el).clipPath);
-      const max = clip ? Number(clip[1]) : parseFloat(el.dataset.fit);
+      let max = clip ? Number(clip[1]) : parseFloat(el.dataset.fit);
+      // A value of the same line that reaches into the column, such as a named target (#315) in a wide theme font, takes the room it
+      // needs: the name a user wrote yields, the card's words and values do not. A value moved to a line of its own does not count.
+      const value = clip && el.parentNode?.querySelector('.house-row-value');
+      if (value && value.textContent && getComputedStyle(value).transform === 'none') {
+        let left = NaN; try { left = value.getBBox().x; } catch (err) { /* not laid out */ }
+        const room = left - parseFloat(el.getAttribute('x')) - HFC_LABEL_GAP - 1;
+        if (Number.isFinite(room)) max = Math.max(24, Math.min(max, room));
+      }
       if (max > 0) this._fitText(el, max);
     }
   }
@@ -11748,10 +11756,22 @@ class HeatpumpFlowCard extends HTMLElement {
           const r = this._n(key); const rt = this._n(targetKey); const value = (x) => (Number.isFinite(x) ? this._tf(x) : '–'); const deg = this._degree();
           const hasRoom = !!this._e[key]; const hasTarget = !!this._e[targetKey];
           const humidity = this._roomHumidity(n); const humidityText = Number.isFinite(humidity) ? `${this._fmt(humidity, 0)} %` : '';
-          const temperatures = hasRoom && hasTarget ? `${value(r)} / ${value(rt)} ${deg}` : hasRoom ? `${value(r)} ${deg}` : hasTarget ? `${i.target} ${value(rt)} ${deg}` : '';
-          if (temperatures || !humidityText) this._txtTail(`t-house-room${s}`, temperatures || '–', humidityText ? ` · ${humidityText}` : '');
-          else this._txtTail(`t-house-room${s}`, '', humidityText);
           const state = Number.isFinite(r) && Number.isFinite(rt) ? (r < rt - 0.5 ? 'below' : r > rt + 0.5 ? 'above' : 'on') : 'unknown';
+          // #315: the row names the target in words, and only while the room is more than 0.5 K off it (or has no value); at the
+          // target the comfort dot says enough. The named target leaves no room for the humidity, which the label still names.
+          const showTarget = hasRoom && hasTarget && Number.isFinite(rt) && state !== 'on';
+          const temperatures = hasRoom ? `${value(r)} ${deg}` : hasTarget ? `${i.target} ${value(rt)} ${deg}` : '';
+          const el = this._$(`t-house-room${s}`);
+          if (showTarget) {
+            const key = `${temperatures}|${i.target} ${value(rt)}`;
+            if (el && el._k !== key) {
+              el._k = key; el.textContent = temperatures;
+              const t = document.createElementNS('http://www.w3.org/2000/svg', 'tspan');
+              t.setAttribute('class', 'house-target'); t.textContent = ` · ${i.target} ${value(rt)}`;
+              el.append(t);
+            }
+          } else if (temperatures || !humidityText) this._txtTail(`t-house-room${s}`, temperatures || '–', humidityText ? ` · ${humidityText}` : '');
+          else this._txtTail(`t-house-room${s}`, '', humidityText);
           const dot = this._$(`house-comfort${s}`); const row = this._$(`house-row${s}`);
           if (dot) dot.setAttribute('class', `house-comfort ${state}`);
           if (row) {
@@ -12031,6 +12051,8 @@ HeatpumpFlowCard.styles = `
   .house-sub { font-size: calc(14px * var(--k2, 1)); }
   .house-row-name { font-size: calc(12px * var(--k2, 1)); clip-path: polygon(0 0, 80px 0, 80px 100%, 0 100%); }
   .house-row-value { font-size: calc(13px * var(--k2, 1)); font-weight: 600; }
+  /* The named target after the room value (#315) is secondary, so it fits the value column in every language. */
+  .house-target { font-size: 11px; font-weight: 400; fill: var(--hfc-muted); }
   .house-comfort { fill: var(--disabled-text-color, #9e9e9e); stroke: var(--card-background-color, #fff); stroke-width: 1.5; }
   .house-comfort.below { fill: ${hfcVar('cool-strong')}; }
   .house-comfort.on { fill: ${hfcVar('good')}; }
@@ -12400,6 +12422,9 @@ HeatpumpFlowCard.styles = `
     .narrow-focus .house-row-name { clip-path: polygon(0 0, 72px 0, 72px 100%, 0 100%); }
     .narrow-focus .nf-two .house-row-name { font-size: 18px; clip-path: polygon(0 0, 200px 0, 200px 100%, 0 100%); }
     .narrow-focus .nf-two .house-row-value { font-size: 26px; text-anchor: start; transform: translate(-204px, 27px); }
+    /* One-line rows have no room for the named target beside the large value; the comfort dot and the label keep it (#315). */
+    .narrow-focus .house-row:not(.nf-two) .house-target { display: none; }
+    .narrow-focus .nf-two .house-target { font-size: 16px; }
     /* Each two-line row takes 48.5 units, so a value keeps the label gap from the name below it; further rooms (#392) use nf-r2/nf-r3. */
     .narrow-focus #house-row2.nf-two, .narrow-focus .nf-two.nf-r2 { transform: translateY(27px); }
     .narrow-focus #house-row3.nf-two, .narrow-focus .nf-two.nf-r3 { transform: translateY(54px); }
@@ -12411,6 +12436,7 @@ HeatpumpFlowCard.styles = `
     .unit-val { font-size: 15px; }
     .unit-val.strong { font-size: 18px; }
     .house-row-value { font-size: 13px; }
+    .house-target { font-size: 12px; }
   }
   /* layout: compact – tighter spacing for narrow dashboard columns */
   ha-card.layout-compact { padding: 6px 6px 4px; }

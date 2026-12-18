@@ -5966,8 +5966,8 @@
     const tap = (c, id) => q(c, id)?.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
     let c = mount(cfg, hassOf(toStates(states))); await wait(25);
     check(ok(c) && ['house-row', 'house-row2', 'house-row3'].every((id) => q(c, id)), 'the multi-circuit house contains one row per circuit');
-    check(txt(c, 't-house-room') === '21.0 / 21.2 °C' && txt(c, 't-house-room2') === '19.4 / 20.0 °C' && txt(c, 't-house-room3') === '21.2 / 20.0 °C',
-      'house rows show the actual and target temperatures of every circuit');
+    check(txt(c, 't-house-room') === '21.0 °C' && txt(c, 't-house-room2') === '19.4 °C · Target 20.0' && txt(c, 't-house-room3') === '21.2 °C · Target 20.0',
+      'house rows show the room temperature of every circuit and name the target where the room is off it (#315)');
     check(q(c, 'house-comfort').classList.contains('on') && q(c, 'house-comfort2').classList.contains('below') && q(c, 'house-comfort3').classList.contains('above'),
       'comfort dots distinguish within, below and above the 0.5 K target tolerance');
     check(!q(c, 't-hc-room') && !q(c, 't-hc-room2') && txt(c, 't-hc-mode2') === 'running', 'circuit status lines keep only their operating mode');
@@ -5985,7 +5985,7 @@
     let ev = []; c.addEventListener('hass-more-info', (e) => ev.push(e.detail.entityId)); tap(c, 't-house-room2');
     check(ev.join() === 'sensor.attic', 'a tap on the overview row opens the room sensor');
     states['sensor.attic'] = { ...states['sensor.attic'], state: 'unavailable' }; c.hass = hassOf(toStates(states));
-    check(txt(c, 't-house-room2') === '– / 20.0 °C' && q(c, 'house-comfort2').classList.contains('unknown'), 'an unavailable actual value keeps the target and an unknown comfort dot');
+    check(txt(c, 't-house-room2') === '– °C · Target 20.0' && q(c, 'house-comfort2').classList.contains('unknown'), 'an unavailable actual value keeps the target and an unknown comfort dot');
     c.style.display = 'block'; c.style.width = '400px'; await wait(30); c.hass = hassOf(toStates(states));
     const house = c.shadowRoot.querySelector('.house').getBBox();
     check(getComputedStyle(q(c, 'svg')).getPropertyValue('--k2').trim() === '1.3'
@@ -6188,7 +6188,8 @@
     const txt = (c, id) => c.shadowRoot.getElementById(id)?.textContent || '';
     const card = mount({ preset: 'kronoterm', hc_count: 2 }, hassK('heat')); await wait(20);
     check(txt(card, 't-dhw-top') === '49.6 °C' && txt(card, 't-dhw-mode') === 'Target 50 °C', `tank temperature and target from the DHW thermostat (${txt(card, 't-dhw-top')} / ${txt(card, 't-dhw-mode')})`);
-    check(txt(card, 't-house-room') === '22.4 / 22.7 °C', `room and target (${txt(card, 't-house-room')})`);
+    check(txt(card, 't-house-room') === '22.4 °C' && /Room 22\.4 °C, Target 22\.7 °C/.test(card.shadowRoot.getElementById('house-row').dataset.a11y || ''),
+      `room and target (${txt(card, 't-house-room')})`);
     check(/^33\.2 °C/.test(txt(card, 't-hc')) && /^30\.5 °C/.test(txt(card, 't-hc2')), `circuit flows (${txt(card, 't-hc')} / ${txt(card, 't-hc2')})`);
     // #361: the risers to circuit 2 run at x 660 and 676; the circuit labels start right of them, in every circuit alike.
     const left = (id) => card.shadowRoot.getElementById(id).getBBox().x;
@@ -10505,6 +10506,83 @@
     const lab = C._formSchema({}).computeLabel;
     check(['series_buffer_top', 'series_buffer_middle', 'series_buffer_bottom'].every((k) => keys.includes(k)) && lab({ name: 'series_buffer_top' }) === 'Series buffer top (°C)',
       `#630: the editor offers the three sensors (${lab({ name: 'series_buffer_top' })})`);
+  }
+
+  // 53. #315: the house overview wrote "19.4 / 20.0 °C" without saying which value is the target. A row now shows the room
+  // temperature and names the target ("Target 20.0") only while the room is more than 0.5 K off it, as the comfort dot does; the
+  // label names both values in words. The named target stands in smaller type and fits beside the name column in every language.
+  {
+    const states = {
+      'sensor.f': ['35', '°C'], 'sensor.r': ['30', '°C'],
+      'sensor.r1': ['21.4', '°C'], 'sensor.t1': ['21.0', '°C'], 'sensor.h1': ['45', '%'],
+      'sensor.r2': ['19.4', '°C'], 'sensor.t2': ['20.0', '°C'], 'sensor.r3': ['20.5', '°C'], 'sensor.t3': ['20.0', '°C'],
+      'sensor.t4': ['19.0', '°C'],
+    };
+    const ents = { flow: 'sensor.f', return: 'sensor.r', room: 'sensor.r1', room_target: 'sensor.t1', room_humidity: 'sensor.h1',
+      hc2_room: 'sensor.r2', hc2_room_target: 'sensor.t2', hc3_room: 'sensor.r3', hc3_room_target: 'sensor.t3', hc4_room_target: 'sensor.t4' };
+    const cfg = { hc_count: 4, hc_name: 'Ground floor', hc2_name: 'Very long attic heating circuit', hc3_name: 'Office', hc4_name: 'Cellar', entities: ents };
+    const q = (c, id) => c.shadowRoot.getElementById(id);
+    const txt = (c, id) => q(c, id)?.textContent ?? '(missing)';
+    const shown = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).display !== 'none';
+    let c = mount(cfg, hassOf(toStates(states))); await wait(30);
+    check(txt(c, 't-house-room') === '21.4 °C · 45 %' && !q(c, 't-house-room').querySelector('.house-target'),
+      `#315: at its target a row shows the room temperature and the humidity only (${txt(c, 't-house-room')})`);
+    const target2 = q(c, 't-house-room2').querySelector('.house-target');
+    check(txt(c, 't-house-room2') === '19.4 °C · Target 20.0' && target2?.textContent === ' · Target 20.0'
+      && parseFloat(getComputedStyle(target2).fontSize) < parseFloat(getComputedStyle(q(c, 't-house-room2')).fontSize),
+    `#315: more than 0.5 K off its target, the row names the target in smaller type (${txt(c, 't-house-room2')})`);
+    check(txt(c, 't-house-room3') === '20.5 °C' && q(c, 'house-comfort3').classList.contains('on'), '#315: exactly 0.5 K off counts as at the target, as for the comfort dot');
+    check(txt(c, 't-house-room4') === 'Target 19.0 °C', `#315: a circuit with a target only keeps the named target (${txt(c, 't-house-room4')})`);
+    c._a11y(true);
+    check(/Ground floor: Room 21\.4 °C, Target 21\.0 °C, Humidity 45 %; at target/.test(q(c, 'house-row').getAttribute('aria-label') || ''),
+      `#315: the label names both values in words where the row shows one (${q(c, 'house-row').getAttribute('aria-label')})`);
+    // The values change: the target comes and goes with the distance, the humidity gives it room.
+    c.hass = hassOf(toStates({ ...states, 'sensor.r1': ['20.2', '°C'], 'sensor.r2': ['19.8', '°C'] })); await wait(20);
+    check(txt(c, 't-house-room') === '20.2 °C · Target 21.0' && txt(c, 't-house-room2') === '19.8 °C',
+      `#315: the target follows the room values (${txt(c, 't-house-room')} / ${txt(c, 't-house-room2')})`);
+    c.hass = hassOf(toStates(states)); await wait(20);
+    check(txt(c, 't-house-room') === '21.4 °C · 45 %', '#315: back at the target, the humidity returns');
+    c.remove();
+    // Every language, on a wide and a narrow card: the value ends inside the house and keeps the gap to the (clipped) name.
+    const langs = Object.keys(HFC_I18N).filter((lang) => lang !== 'xx' && HFC_I18N[lang].target);
+    const bad = [];
+    // A wider font (here letter spacing, on CI the fonts of Linux) makes the name yield, never the value (Firefox on CI, 17 December).
+    for (const [width, spacing] of [[560, ''], [380, ''], [560, '1.5px']]) {
+      for (const lang of langs) {
+        c = mount({ ...cfg, language: lang }, hassOf(toStates({ ...states, 'sensor.r3': ['22.6', '°C'] })));
+        c.style.display = 'block'; c.style.width = `${width}px`; c.style.letterSpacing = spacing; await wait(30); c.hass = hassOf(toStates({ ...states, 'sensor.r3': ['22.6', '°C'] })); await wait(10);
+        const house = c.shadowRoot.querySelector('.house').getBBox();
+        for (const s of ['2', '3']) {
+          const v = q(c, `t-house-room${s}`).getBBox(); const name = q(c, `house-row${s}`).querySelector('.house-row-name');
+          const clip = /polygon\([^,]+, ([\d.]+)px /.exec(getComputedStyle(name).clipPath); const nb = name.getBBox();
+          const nameEnd = nb.x + Math.min(nb.width, clip ? Number(clip[1]) : Infinity);
+          if (!q(c, `t-house-room${s}`).querySelector('.house-target') || v.x < nameEnd + 2 || v.x + v.width > house.x + house.width) {
+            bad.push(`${lang} ${width}${spacing ? ' wide' : ''}: ${txt(c, `t-house-room${s}`)} ${v.x.toFixed(1)} after ${nameEnd.toFixed(1)}`);
+          }
+        }
+        c.remove();
+      }
+    }
+    check(langs.length >= 11 && bad.length === 0, `#315: the named target fits beside the name in ${langs.length} languages (${bad.join(' | ')})`);
+    // The name yields only as much as the value needs: at the target the row keeps its name column.
+    c = mount({ ...cfg, hc2_name: 'Attic north wing' }, hassOf(toStates({ ...states, 'sensor.r2': ['20.0', '°C'] })));
+    c.style.display = 'block'; c.style.width = '560px'; c.style.letterSpacing = '1.5px'; await wait(30); c.hass = hassOf(toStates({ ...states, 'sensor.r2': ['20.0', '°C'] })); await wait(10);
+    const atTarget = q(c, 'house-row2').querySelector('.house-row-name').textContent;
+    c.hass = hassOf(toStates(states)); await wait(20);
+    const offTarget = q(c, 'house-row2').querySelector('.house-row-name').textContent;
+    check(offTarget.endsWith('…') && offTarget.length < atTarget.length, `#315: the name gives way to the named target and takes its room back at the target (${atTarget} / ${offTarget})`);
+    c.remove();
+    // narrow_focus: a one-line row has no room for the target beside its large value; a two-line row has it.
+    c = mount({ ...cfg, narrow_focus: true }, hassOf(toStates(states)));
+    c.style.display = 'block'; c.style.width = '380px'; await wait(30); c.hass = hassOf(toStates(states)); await wait(10);
+    check(!shown(q(c, 't-house-room2').querySelector('.house-target')) && !q(c, 'house-row2').classList.contains('nf-two'),
+      '#315: narrow_focus hides the target in one-line rows');
+    c.remove();
+    c = mount({ ...cfg, hc_count: 2, narrow_focus: true }, hassOf(toStates(states)));
+    c.style.display = 'block'; c.style.width = '380px'; await wait(30); c.hass = hassOf(toStates(states)); await wait(10);
+    check(q(c, 'house-row2').classList.contains('nf-two') && shown(q(c, 't-house-room2').querySelector('.house-target')),
+      '#315: narrow_focus keeps the target in two-line rows');
+    c.remove();
   }
 
   log.push(`${checks} checks, ${fails.length} failed`);
