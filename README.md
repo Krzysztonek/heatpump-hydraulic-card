@@ -66,7 +66,7 @@ Which preset should come next? Vote in the [poll](https://github.com/Sturmi77/he
 
 ## Current status
 
-The current release is **[0.21.1](https://github.com/Sturmi77/heatpump-hydraulic-card/releases/tag/v0.21.1)**, a fix release with Slovenian on [0.21.0](https://github.com/Sturmi77/heatpump-hydraulic-card/releases/tag/v0.21.0), which brought any value or Home Assistant entity as a tile, the last heating run, the NIBE F370 and F470 and Home Comfort on iCom heat pumps. What changed is in the [release notes](https://github.com/Sturmi77/heatpump-hydraulic-card/releases) and the [changelog](CHANGELOG.md), what comes next in the [development plan](docs/ROADMAP.md). Reports from real installations help most, above all for the presets marked *untested*: the [call for testers](https://github.com/Sturmi77/heatpump-hydraulic-card/discussions/453).
+The current release is **[0.22.0](https://github.com/Sturmi77/heatpump-hydraulic-card/releases/tag/v0.22.0)**: a heating run compared with earlier runs in the timeline, a gas boiler in parallel through a hydraulic separator, a second unit at the buffer, further room temperatures, the COP per month, the lowest brine of the season, installations in °F, new presets for Vaillant over ebusd (arotherm-genia-ebusd and vaillant-ebus), Daikin Altherma 4 and LG Therma V R290, and Hungarian and Japanese. What changed is in the [release notes](https://github.com/Sturmi77/heatpump-hydraulic-card/releases) and the [changelog](CHANGELOG.md), what comes next in the [development plan](docs/ROADMAP.md). Reports from real installations help most, above all for the presets marked *untested*: the [call for testers](https://github.com/Sturmi77/heatpump-hydraulic-card/discussions/453).
 
 ## Features
 

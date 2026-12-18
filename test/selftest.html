@@ -10166,6 +10166,348 @@
     k2.remove();
   }
 
+  // 51. #427: energy signature of the building. One line over the heating days, mean heating power = H × (room − outdoor) − G, from
+  // one query of the daily statistics; the heating limit is where the line reaches zero. A value needs enough days over enough
+  // outdoor spread; a loose fit is only a guide value.
+  {
+    const D = 86400000; const t0 = Date.UTC(2026, 9, 1);
+    const season = (count, fn) => Array.from({ length: count }, (_, i) => {
+      const outdoor = -5 + (i % 15); const room = 21 + (i % 3) * 0.5;
+      return { t: t0 + i * D, hours: 24, outdoor, room, heat: ((200 * (room - outdoor) - 1000) * 24) / 1000, ...(fn ? fn(i) : {}) };
+    });
+    const exact = hfcEnergySignature(season(40));
+    const near = (a, b, e = 1e-6) => Math.abs(a - b) < e;
+    check(exact.stage === 'ok' && near(exact.H, 200) && near(exact.G, 1000) && near(exact.r2, 1) && exact.n === 40 && near(exact.spread, 14),
+      `#427: an exact season gives H, the free heat and R² back (${exact.stage}, H ${exact.H}, G ${exact.G}, R² ${exact.r2})`);
+    const ref = (14 * 21 + 13 * 21.5 + 13 * 22) / 40;
+    check(near(exact.room, ref) && near(exact.limit, ref - 5) && near(exact.heating(-10), 200 * (ref + 10) - 1000) && near(exact.loss(-10), 200 * (ref + 10))
+      && exact.heating(20) === 0 && !exact.roomAssumed,
+      `#427: heating limit, heating load and loss at the mean room temperature (room ${exact.room}, limit ${exact.limit}, ${exact.heating(-10)} W, ${exact.loss(-10)} W)`);
+    check(exact.coldest === -5 && exact.coldest2 === -4.5, `#427: the coldest day and the coldest two days in a row (${exact.coldest}, ${exact.coldest2})`);
+    const gaps = hfcEnergySignature(season(40).filter((d, i) => i % 2 === 0));
+    check(Number.isNaN(gaps.coldest2), `#427: days that do not follow each other are no two days in a row (${gaps.coldest2})`);
+    // A mild day and a day with hardly any heat stay out of the line.
+    const extra = hfcEnergySignature([...season(40), { t: t0 + 50 * D, hours: 24, outdoor: 15, room: 21, heat: 40 }, { t: t0 + 51 * D, hours: 24, outdoor: -10, room: 21, heat: 0.2 }]);
+    check(extra.n === 40 && near(extra.H, 200), `#427: a day at 14 °C or warmer and a day under 0.5 kWh are left out (${extra.n}, H ${extra.H})`);
+    // A day of 25 hours delivers its heat over 25 hours.
+    const long = hfcEnergySignature(season(40, (i) => (i === 7 ? { hours: 25, heat: ((200 * (21.5 - 2) - 1000) * 25) / 1000 } : {})));
+    check(near(long.H, 200) && near(long.r2, 1), `#427: a day of 25 hours counts with its length (H ${long.H}, R² ${long.r2})`);
+    // Too few days, too narrow a spread, a loose fit, no room temperature.
+    const few = hfcEnergySignature(season(20));
+    check(few.stage === 'none' && few.reason === 'days' && few.need === 21 && few.n === 20, `#427: under 21 heating days there is no value (${few.stage}, ${few.reason})`);
+    const narrow = hfcEnergySignature(season(40).map((d, i) => ({ ...d, outdoor: 2 + (i % 7), heat: ((200 * (d.room - 2 - (i % 7)) - 1000) * 24) / 1000 })));
+    check(narrow.stage === 'none' && narrow.reason === 'spread' && narrow.need === 8, `#427: under 8 K of outdoor spread there is no value (${narrow.stage}, ${narrow.reason}, ${narrow.spread})`);
+    const loose = hfcEnergySignature(season(40, (i) => ({ heat: ((200 * (21 + (i % 3) * 0.5 - (-5 + (i % 15))) - 1000 + (i % 2 ? 900 : -900)) * 24) / 1000 })));
+    check(loose.stage === 'none' && loose.reason === 'line' && loose.r2 < 0.7 && loose.need === 0.7 && loose.used.length === 40 && loose.H === undefined,
+      `#427 A5: days that do not follow one line give no value, only their R² (${loose.stage}, ${loose.reason}, R² ${loose.r2?.toFixed(2)})`);
+    // A5: a season whose first weeks ran with other settings. Together the days scatter; from the change on they give the house back.
+    const change = Array.from({ length: 50 }, (_, i) => {
+      const outdoor = -5 + (i % 15); const H = i < 25 ? 40 : 200;
+      return { t: t0 + i * D, hours: 24, outdoor, room: 21, heat: ((H * (21 - outdoor) - (i < 25 ? -3000 : 1000)) * 24) / 1000 };
+    });
+    const mixed = hfcEnergySignature(change); const after = hfcEnergySignature(change, { from: t0 + 25 * D });
+    check(mixed.stage === 'none' && mixed.reason === 'line' && after.stage === 'ok' && after.n === 25 && near(after.H, 200) && after.from === t0 + 25 * D && after.start === t0 + 25 * D,
+      `#427 A5: the start leaves out the days before a change (${mixed.stage}/${mixed.reason} R² ${mixed.r2?.toFixed(2)}, then ${after.stage}, ${after.n} days, H ${after.H})`);
+    // A5: the heating limit counts as measured up to 5 K above the warmest heating day, beyond that it is the line extended.
+    check(exact.limitFar && near(exact.warmest, 9), `#427 A5: a heating limit 7.5 K above the warmest day is extrapolated (${exact.limit} over ${exact.warmest})`);
+    const nearLimit = hfcEnergySignature(season(40).map((d) => ({ ...d, heat: ((200 * (d.room - d.outdoor) - 2500) * 24) / 1000 })));
+    check(nearLimit.stage === 'ok' && !nearLimit.limitFar && nearLimit.limit - nearLimit.warmest < 5, `#427 A5: a heating limit near the warmest day is a value (${nearLimit.limit} over ${nearLimit.warmest})`);
+    check(hfcDateKey('2026-11-16') === '2026-11-16' && hfcDateKey(new Date(Date.UTC(2026, 10, 16))) === '2026-11-16' && hfcDateKey('2026-02-30') === '' && hfcDateKey('16.11.2026') === '' && hfcDateKey(20261116) === '',
+      '#427 A5: building_start is a calendar day, as text or as a YAML date');
+    const noRoom = hfcEnergySignature(season(40).map((d) => ({ ...d, room: NaN, heat: ((200 * (20 - d.outdoor) - 1000) * 24) / 1000 })));
+    check(noRoom.roomAssumed && noRoom.room === 20 && near(noRoom.H, 200) && near(noRoom.limit, 15), `#427: without a room temperature 20 °C stands for the room (${noRoom.room}, limit ${noRoom.limit})`);
+    const flat = hfcEnergySignature(season(40).map((d) => ({ ...d, heat: 30 })));
+    check(flat.stage === 'none' && flat.reason === 'fit', `#427: heat that does not follow the outdoor temperature gives no line (${flat.stage}, ${flat.reason})`);
+
+    // The data: one query of the daily statistics for the last year of complete days, in kWh, °C and W.
+    const kwh = (id) => ({ state: '100', attributes: { unit_of_measurement: 'kWh', state_class: 'total_increasing' } });
+    const temp = { state: '20', attributes: { unit_of_measurement: '°C', state_class: 'measurement' } };
+    const states = { 'sensor.hh': kwh(), 'sensor.ht': kwh(), 'sensor.hw': kwh(), 'sensor.hc': kwh(), 'sensor.out': temp, 'sensor.room': temp,
+      'sensor.boiler': { state: '0', attributes: { unit_of_measurement: 'W', state_class: 'measurement' } },
+      'climate.living': { state: 'heat', attributes: { current_temperature: 21 } } };
+    let queries = [];
+    const buildingHass = (rows) => ({ ...hassOf(toStates(states)), callWS: (m) => { queries.push(m); return m.type === 'recorder/statistics_during_period' ? Promise.resolve(rows) : Promise.reject(new Error('not simulated')); } });
+    const probe = mount({ entities: { outdoor: 'sensor.out' } }, hassOf(toStates(states)));
+    const starts = probe._dayStarts(HFC_BUILDING.days); probe.remove();
+    const last = starts.length - 1; const today = starts[last];
+    // The 30 days before today, plus a row for today that must not count.
+    const day = (k) => starts[last - k];
+    const rows = { 'sensor.hh': [], 'sensor.ht': [], 'sensor.hw': [], 'sensor.hc': [], 'sensor.out': [], 'sensor.room': [], 'sensor.boiler': [] };
+    for (let k = 30; k >= 0; k--) {
+      const t = k ? day(k) : today; const hours = k ? (day(k - 1) - t) / 3600000 : 24;
+      const outdoor = -5 + (k % 15); const room = 21;
+      const heat = ((200 * (room - outdoor) - 1000) * hours) / 1000;
+      rows['sensor.hh'].push({ start: t, change: heat, sum: 1000 + k });
+      rows['sensor.ht'].push({ start: t, change: heat + 5, sum: 2000 + k });
+      rows['sensor.hw'].push({ start: t, change: 5, sum: 3000 + k });
+      rows['sensor.hc'].push({ start: t, change: k === 4 ? 2 : 0, sum: 10 });
+      rows['sensor.out'].push({ start: t, mean: outdoor });
+      if (k !== 6) rows['sensor.room'].push({ start: t, mean: room });
+      rows['sensor.boiler'].push({ start: t, mean: k === 5 ? 800 : 0 });
+    }
+    rows['sensor.hh'][0].sum = rows['sensor.hh'][0].change; // the statistics of the heating heat began on the first day
+    rows['sensor.hh'][2].change = -400; // a reset
+    const cfg = { entities: { outdoor: 'sensor.out', room: 'sensor.room', boiler_power: 'sensor.boiler' }, tile_sources: { heat_heating: 'sensor.hh', heat_cooling: 'sensor.hc' } };
+    let card = mount(cfg, buildingHass(rows)); await wait(20);
+    check(!queries.some((m) => m.type === 'recorder/statistics_during_period'), '#427: the card does not ask the statistics of the building by itself');
+    check(card._building() === undefined, '#427: the energy signature is undefined while the statistics load');
+    await wait(20);
+    const q = queries.filter((m) => m.type === 'recorder/statistics_during_period');
+    check(q.length === 1 && q[0].period === 'day' && q[0].statistic_ids.join() === 'sensor.hh,sensor.hc,sensor.out,sensor.room,sensor.boiler'
+      && q[0].types.join() === 'change,sum,mean' && q[0].units.energy === 'kWh' && q[0].units.temperature === '°C' && q[0].units.power === 'W'
+      && Date.parse(q[0].start_time) === starts[0] && Date.parse(q[0].end_time) === today && (today - starts[0]) / D > 364,
+      `#427: one query of the daily statistics of the last year of complete days (${JSON.stringify(q[0])})`);
+    let got = card._buildingDays();
+    const ts = got.days.map((d) => d.t);
+    check(got.ids.source === 'heating' && got.ids.rooms.join() === 'sensor.room' && got.ids.boiler === 'sensor.boiler' && !ts.includes(today) && !ts.includes(day(30)) && !ts.includes(day(28))
+      && !ts.includes(day(4)) && !ts.includes(day(5)) && got.days.length === 26,
+      `#427: today, the first day of a statistic, a reset, a day with cooling and a day with the boiler are left out (${got.days.length} days)`);
+    check(got.days.every((d) => { const i = starts.indexOf(d.t); return d.hours === (starts[i + 1] - d.t) / 3600000; }) && Number.isNaN(got.days.find((d) => d.t === day(6))?.room),
+      '#427: each day has its real length; a day without a room mean has no room temperature');
+    const sig = card._building();
+    check(sig.stage === 'ok' && near(sig.H, 200) && near(sig.G, 1000) && sig.source === 'heating', `#427: the card's energy signature (${sig.stage}, H ${sig.H}, G ${sig.G})`);
+    card._buildingDays(); card._buildingDays();
+    check(queries.filter((m) => m.type === 'recorder/statistics_during_period').length === 1, '#427: the answer is cached');
+    card.remove();
+    // Without a heating heat counter: the heat total less hot water; the total alone keeps the hot water in. A climate entity has no
+    // statistics of its temperature.
+    queries = [];
+    card = mount({ entities: { outdoor: 'sensor.out', room: 'climate.living' }, tile_sources: { heat: 'sensor.ht', heat_dhw: 'sensor.hw' } }, buildingHass(rows)); card._buildingDays(); await wait(20);
+    got = card._buildingDays();
+    check(got.ids.source === 'total-dhw' && !got.ids.rooms.length && queries.find((m) => m.type === 'recorder/statistics_during_period')?.statistic_ids.join() === 'sensor.ht,sensor.hw,sensor.out' && got.days.every((d) => Number.isNaN(d.room))
+      && near(got.days.find((d) => d.t === day(10)).heat, rows['sensor.hh'][20].change), `#427: heat total less hot water; a climate entity is no room statistic (${got.ids.source}, ${queries.find((m) => m.type === 'recorder/statistics_during_period')?.statistic_ids})`);
+    card.remove();
+    queries = [];
+    card = mount({ entities: { outdoor: 'sensor.out' }, tile_sources: { heat: 'sensor.ht' } }, buildingHass(rows)); card._buildingDays(); await wait(20);
+    check(card._buildingDays().ids.source === 'dhw', '#427: the heat total alone is marked as holding the hot water');
+    card.remove();
+    card = mount({ entities: { outdoor: 'sensor.out' } }, buildingHass(rows));
+    check(card._buildingDays() === null, '#427: without a heat counter there is no energy signature');
+    card.remove();
+    card = mount({ tile_sources: { heat_heating: 'sensor.hh' } }, buildingHass(rows));
+    check(card._buildingDays() === null, '#427: without an outdoor temperature there is no energy signature');
+    card.remove();
+    card = mount(cfg, buildingHass({})); card._buildingDays(); await wait(20);
+    check(card._buildingDays() === null, '#427: without statistics there is no energy signature');
+    card.remove();
+    // Two circuits: the room of a day is the mean of the circuits that have one.
+    const twoRows = { ...rows, 'sensor.room2': rows['sensor.room'].map((x) => ({ ...x, mean: 23 })) };
+    card = mount({ ...cfg, hc_count: 2, entities: { ...cfg.entities, hc2_room: 'sensor.room2' } }, { ...buildingHass(twoRows), states: toStates({ ...states, 'sensor.room2': temp }) });
+    card._buildingDays(); await wait(20);
+    got = card._buildingDays();
+    check(got.ids.rooms.join() === 'sensor.room,sensor.room2' && got.days.find((d) => d.t === day(10)).room === 22,
+      `#427: the room of the house is the mean of the circuits (${got.ids.rooms}, ${got.days.find((d) => d.t === day(10))?.room})`);
+    card.remove();
+
+    // The tiles: heat loss, heating limit (with the setting of the controller) and heating load at the design temperature.
+    const tileCfg = { ...cfg, entities: { ...cfg.entities, heating_limit: 'number.limit' }, design_outdoor_temperature: -12, tiles: ['building_loss', 'building_limit', 'building_load'] };
+    const tileStates = { ...states, 'number.limit': { state: '13', attributes: { unit_of_measurement: '°C' } } };
+    const tileHass = (data) => ({ ...buildingHass(data), states: toStates(tileStates) });
+    let answer;
+    card = mount(tileCfg, { ...tileHass(rows), callWS: (m) => (m.type === 'recorder/statistics_during_period' ? new Promise((res) => { answer = () => res(rows); }) : Promise.reject(new Error('n/a'))) });
+    await wait(20);
+    const loading = Object.fromEntries(tileRows(card));
+    check(loading['Heat loss'] === '…' && loading['Heating limit'] === '…' && loading['Heating load'] === '…', `#427: the tiles say that they load (${JSON.stringify(loading)})`);
+    answer(); await wait(40);
+    let tiles = Object.fromEntries(tileRows(card));
+    check(tiles['Heat loss · R² 1.00'] === '≈200 ±0 W/K', `#427: heat loss with its uncertainty and R² (${JSON.stringify(tiles)})`);
+    check(tiles['Heating limit · guide value · set 13\u00a0°C'] === '≈16.0 °C', `#427: heating limit beside the setting of the controller, 7 K above the warmest day a guide (${JSON.stringify(tiles)})`);
+    check(tiles['Heating load · at -12\u00a0°C · house loss 6.6\u00a0kW'] === '≈5.6\u00a0kW', `#427: heating load and loss of the house at the design temperature (${JSON.stringify(tiles)})`);
+    card.remove();
+    queries = [];
+    card = mount({ ...tileCfg, design_outdoor_temperature: undefined }, tileHass(rows)); await wait(40);
+    tiles = Object.fromEntries(tileRows(card));
+    check(tiles['Heating load · coldest day -5\u00a0°C · house loss 5.2\u00a0kW'] === '≈4.2\u00a0kW', `#427: without a design temperature the load stands at the coldest day (${JSON.stringify(tiles)})`);
+    check(queries.filter((m) => m.type === 'recorder/statistics_during_period').length === 1, '#427: the three tiles share one query');
+    card.remove();
+    // Too few days: "–" and why; a boiler without its power makes the value a guide.
+    const few10 = Object.fromEntries(Object.entries(rows).map(([k, v]) => [k, v.slice(-11)]));
+    card = mount(tileCfg, tileHass(few10)); await wait(40);
+    tiles = Object.fromEntries(tileRows(card));
+    check(tiles['Heat loss · 8 of 21 heating days'] === '–' && tiles['Heating limit · 8 of 21 heating days'] === '–', `#427: without enough days the tiles say how many there are (${JSON.stringify(tiles)})`);
+    card.remove();
+    card = mount({ ...tileCfg, entities: { outdoor: 'sensor.out', room: 'sensor.room', boiler_state: 'sensor.boiler' } }, tileHass(rows)); await wait(40);
+    tiles = Object.fromEntries(tileRows(card));
+    check(tiles['Heat loss · guide value'] === '≈200 W/K' && tiles['Heating limit · guide value'] === '≈16.0 °C', `#427: with a boiler but no boiler power the values are guides (${JSON.stringify(tiles)})`);
+    card.remove();
+    // The editor offers the tiles where the statistics can fill them, and the design temperature once one is chosen.
+    const offered = (c) => C._tileOptions(c, C._resolve(c, hassOf(toStates(states))), hassOf(toStates(states))).options.map((o) => o.value).filter((v) => /^building_/.test(v));
+    check(offered(cfg).join() === 'building_loss,building_limit,building_load' && !offered({ tile_sources: { heat_heating: 'sensor.hh' } }).length,
+      `#427: the editor offers the building tiles only with a heat counter and an outdoor temperature (${offered(cfg)})`);
+    const names = (c) => C._formSchema(c, { options: [], names: [] }).schema.flatMap(function k(n) { return n.schema ? n.schema.flatMap(k) : [n.name]; });
+    check(names({ ...cfg, tiles: ['building_load'] }).includes('design_outdoor_temperature') && !names({ ...cfg, tiles: ['spread'] }).includes('design_outdoor_temperature')
+      && names({ ...cfg, tiles: [] }).includes('heating_limit'), '#427: the editor asks the design temperature with a building tile, and the heating limit with the circuit');
+    let refused = ''; try { new C().setConfig({ design_outdoor_temperature: 'cold' }); } catch (err) { refused = err.message; }
+    check(/design_outdoor_temperature must be/.test(refused), `#427: a design temperature must be a number or an entity (${refused})`);
+
+    // A5: building_start leaves out the days before it, by the calendar day of the Home Assistant time zone.
+    const dayKey = (t) => new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: hassOf(toStates(states)).config?.time_zone }).format(t);
+    card = mount({ ...tileCfg, building_start: dayKey(day(15)) }, tileHass(rows)); await wait(40);
+    tiles = Object.fromEntries(tileRows(card));
+    check(tiles['Heat loss · 13 of 21 heating days'] === '–' && card._building().start === day(15) && card._building().from === day(15),
+      `#427 A5: from building_start on, 13 of the 26 heating days are left (${JSON.stringify(tiles)})`);
+    card.remove();
+    card = mount({ ...tileCfg, building_start: '2099-01-01' }, tileHass(rows)); await wait(40);
+    tiles = Object.fromEntries(tileRows(card));
+    check(tiles['Heat loss · 0 of 21 heating days'] === '–', `#427 A5: a start after the last day leaves no day (${JSON.stringify(tiles)})`);
+    card.remove();
+    // A5: days that scatter around the line give no value, but a hint.
+    const scatter = { ...rows, 'sensor.hh': rows['sensor.hh'].map((x, n) => (n < 3 ? x : { ...x, change: x.change + (n % 2 ? 21.6 : -21.6) })) };
+    card = mount(tileCfg, tileHass(scatter)); await wait(40);
+    tiles = Object.fromEntries(tileRows(card));
+    const scatterKey = Object.keys(tiles).find((k) => /^Heat loss · days scatter \(R² 0\.\d\d\)$/.test(k));
+    check(scatterKey && tiles[scatterKey] === '–' && Object.keys(tiles).some((k) => /^Heating limit · days scatter/.test(k)) && Object.keys(tiles).some((k) => /^Heating load · days scatter/.test(k)),
+      `#427 A5: below R² 0.7 the tiles show no value and say that the days scatter (${JSON.stringify(tiles)})`);
+    card.remove();
+    check(names({ ...cfg, tiles: ['building_loss'] }).includes('building_start') && !names({ ...cfg, tiles: ['spread'] }).includes('building_start')
+      && names({ ...cfg, tiles: ['spread'], building_start: '2026-11-16' }).includes('building_start'), '#427 A5: the editor asks the start with a building tile, or once it is set');
+    refused = ''; try { new C().setConfig({ building_start: '16.11.2026' }); } catch (err) { refused = err.message; }
+    let accepted = true; try { new C().setConfig({ building_start: '2026-11-16' }); } catch (err) { accepted = !/building_start/.test(err.message); }
+    check(/building_start must be a date/.test(refused) && accepted, `#427 A5: building_start must be a date (${refused})`);
+    // On a °F installation the labels of the design temperature and of the heating limit of every circuit name °F.
+    const fLabel = C._formSchema({ ...cfg, tiles: ['building_load'] }, undefined, { fahrenheit: true }).computeLabel;
+    const cLabel = C._formSchema({ ...cfg, tiles: ['building_load'] }).computeLabel;
+    check(['heating_limit', 'hc2_heating_limit', 'hc6_heating_limit', 'design_outdoor_temperature'].every((n) => /°F/.test(fLabel({ name: n })) && !/°C/.test(fLabel({ name: n })) && /°C/.test(cLabel({ name: n }))),
+      `#427: °F in the labels of the heating limit and the design temperature (${fLabel({ name: 'hc2_heating_limit' })}, ${cLabel({ name: 'heating_limit' })})`);
+
+    // The energy signature in the details: behind a button, asked only once it is opened, loading in words, then the chart.
+    queries = [];
+    let release;
+    const pvRows = rows['sensor.out'].map((x, n) => ({ start: x.start, mean: [100, 500, 900][n % 3] }));
+    const sigRows = { ...rows, 'sensor.pv': pvRows };
+    const sigStates = { ...tileStates, 'sensor.pv': { state: '0', attributes: { unit_of_measurement: 'W', state_class: 'measurement' } } };
+    const sigCfg = { ...cfg, entities: { ...cfg.entities, heating_limit: 'number.limit', pv: 'sensor.pv' }, design_outdoor_temperature: -12, details_open: true };
+    card = mount(sigCfg, { ...hassOf(toStates(sigStates)), callWS: (m) => { queries.push(m); return m.type === 'recorder/statistics_during_period' ? new Promise((res) => { release = () => res(sigRows); }) : Promise.reject(new Error('n/a')); } });
+    await wait(30);
+    const sr = card.shadowRoot; const btn = sr.getElementById('d-sig-btn'); const box = () => sr.getElementById('d-sig');
+    check(btn && btn.getAttribute('aria-pressed') === 'false' && btn.getAttribute('aria-controls') === 'd-sig' && box().innerHTML === ''
+      && !queries.some((m) => m.type === 'recorder/statistics_during_period'), '#427: the details have the button of the energy signature, and nothing is asked while it is closed');
+    btn.click(); await wait(20);
+    check(btn.getAttribute('aria-pressed') === 'true' && /Loading the daily statistics of the last year/.test(box().textContent) && box().querySelector('[role="status"]'),
+      `#427: opened, the signature says in words that it loads (${box().textContent})`);
+    release(); await wait(40);
+    const svg = box().querySelector('svg.sig');
+    const label = svg?.getAttribute('aria-label') || '';
+    check(svg?.getAttribute('role') === 'img' && /from 26 heating days: heat loss ≈200 ±0 W\/K, R² 1\.00; heating limit ≈16\.0\u00a0°C; heating load at -12\u00a0°C: ≈5\.6\u00a0kW, house loss ≈6\.6\u00a0kW/.test(label),
+      `#427: the chart is an image with the values in words (${label})`);
+    check(svg.querySelectorAll('.sg-pt').length === 26 && svg.querySelectorAll('.sg-fit').length >= 2 && svg.querySelectorAll('.sg-ext').length >= 1
+      && svg.querySelector('.sg-loss') && svg.querySelector('.sg-gains') && svg.querySelectorAll('.sg-ref').length === 2,
+      `#427: points, the line of the heating (dotted where extended), the house loss, the free heat and two reference lines (${svg.querySelectorAll('.sg-pt').length} points)`);
+    const refs = [...svg.querySelectorAll('.sg-lab')].map((t) => t.textContent);
+    check(refs.includes('design -12\u00a0°C') && refs.includes('set 13\u00a0°C') && refs.includes('≈16.0\u00a0°C') && refs.includes('≈5.6\u00a0kW') && refs.includes('≈6.6\u00a0kW'),
+      `#427: the chart marks the design temperature, the setting, the heating limit and both loads (${refs.join(' | ')})`);
+    check(['pv-low', 'pv-mid', 'pv-high'].every((c) => svg.querySelector(`.sg-pt.${c}`)) && /PV yield/.test(box().querySelector('.sg-legend').textContent),
+      '#427: the PV yield of the day colours its point, relative to the best day');
+    check(/26 heating days from .* outdoor -5\.0\u00a0°C to 9\.0\u00a0°C, room 21\.0\u00a0°C/.test(box().textContent), `#427: the footer names the days, the outdoor range and the room (${box().querySelector('p')?.textContent})`);
+    check(/The heating limit lies 7\u00a0K above the warmest heating day \(9\.0\u00a0°C\)/.test(box().textContent), `#427 A5: the footer says how far the heating limit is extended (${box().textContent})`);
+    check(queries.filter((m) => m.type === 'recorder/statistics_during_period').length === 1 && queries.find((m) => m.type === 'recorder/statistics_during_period').statistic_ids.includes('sensor.pv'),
+      '#427: one query, with the PV power');
+    card.style.display = 'block'; card.style.width = '320px'; await wait(20);
+    check(svg.getBoundingClientRect().width <= box().getBoundingClientRect().width + 1 && svg.getBoundingClientRect().width > 250, `#427: the chart fits a 320 px card (${svg.getBoundingClientRect().width})`);
+    btn.click(); await wait(10);
+    check(btn.getAttribute('aria-pressed') === 'false' && box().innerHTML === '', '#427: closed again, the signature is gone');
+    card.remove();
+    // Too few days say what is missing; a card without the statistics of the building has no such section.
+    card = mount({ ...sigCfg, entities: { ...sigCfg.entities, pv: undefined } }, tileHass(few10)); await wait(10);
+    card.shadowRoot.getElementById('d-sig-btn').click(); await wait(40);
+    check(/Not enough data yet: 8 of 21 heating days/.test(card.shadowRoot.getElementById('d-sig').textContent), `#427: without enough days the signature says what is missing (${card.shadowRoot.getElementById('d-sig').textContent})`);
+    card.remove();
+    // A5: days that scatter are drawn without a line or values, with the hint to set building_start; a set start is named.
+    card = mount({ ...sigCfg, entities: { ...sigCfg.entities, pv: undefined } }, tileHass(scatter)); await wait(10);
+    card.shadowRoot.getElementById('d-sig-btn').click(); await wait(40);
+    let sgBox = card.shadowRoot.getElementById('d-sig'); let sgSvg = sgBox.querySelector('svg.sig');
+    check(sgSvg && sgSvg.querySelectorAll('.sg-pt').length === 26 && !sgSvg.querySelector('.sg-fit, .sg-loss, .sg-gains, .sg-mark') && !/heating limit ≈/.test(sgSvg.getAttribute('aria-label'))
+      && /do not follow one line yet \(R² 0\.\d\d, 0\.7 needed\).*building_start/.test(sgSvg.getAttribute('aria-label')) && /do not follow one line yet/.test(sgBox.querySelector('p')?.textContent)
+      && !/house loss/.test(sgBox.querySelector('.sg-legend').textContent),
+      `#427 A5: scattered days are points without a line, and the hint comes first (${sgBox.textContent})`);
+    card.remove();
+    card = mount({ ...sigCfg, entities: { ...sigCfg.entities, pv: undefined }, building_start: dayKey(day(15)) }, tileHass(rows)); await wait(10);
+    card.shadowRoot.getElementById('d-sig-btn').click(); await wait(40);
+    sgBox = card.shadowRoot.getElementById('d-sig');
+    check(/Not enough data yet: 13 of 21 heating days/.test(sgBox.textContent), `#427 A5: the start counts in the details as well (${sgBox.textContent})`);
+    card.remove();
+    card = mount({ ...sigCfg, entities: { ...sigCfg.entities, pv: undefined }, building_start: dayKey(day(27)) }, tileHass(rows)); await wait(10);
+    card.shadowRoot.getElementById('d-sig-btn').click(); await wait(40);
+    sgBox = card.shadowRoot.getElementById('d-sig');
+    const startText = new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(Date.parse(`${dayKey(day(27))}T12:00:00Z`));
+    check(sgBox.querySelector('svg.sig') && sgBox.textContent.includes(`Days before ${startText} are left out (building_start).`)
+      && sgBox.querySelectorAll('svg.sig .sg-pt').length === 25, `#427 A5: the footer names the start, and days before it are not drawn (${sgBox.textContent})`);
+    card.remove();
+    card = mount({ entities: { outdoor: 'sensor.out' }, details_open: true }, tileHass(rows)); await wait(10);
+    check(!card.shadowRoot.getElementById('d-sig-btn'), '#427: without a heat counter the details have no energy signature');
+    card.remove();
+
+    // A4: the presets fill the heating limit set in the controller; one of the circuit's own goes to hc2_ to hc6_, a shared one stays with circuit 1.
+    const lambdaIds = { 'sensor.eu10l_hp1_operating_state': 'CH', 'number.eu10l_hc1_heating_limit_outside_temperature_number': ['13', '°C'], 'number.eu10l_hc2_heating_limit_outside_temperature': ['14.5', '°C'] };
+    const lam = C._resolve({ preset: 'lambda', prefix: 'eu10l', hc_count: 2 }, hassOf(toStates(lambdaIds), { 'sensor.eu10l_hp1_operating_state': { platform: 'lambda_heat_pumps' } })).entities;
+    check(lam.heating_limit === 'number.eu10l_hc1_heating_limit_outside_temperature_number' && lam.hc2_heating_limit === 'number.eu10l_hc2_heating_limit_outside_temperature',
+      `#427: Lambda maps the heating limit of each circuit, also under the older id with _number (${lam.heating_limit}, ${lam.hc2_heating_limit})`);
+    const luxStates = { 'sensor.luxtronik2_status': 'heating', 'number.luxtronik2_heating_threshold_temperature': ['15.5', '°C'] };
+    const luxReg = { 'sensor.luxtronik2_status': { platform: 'luxtronik2', translation_key: 'status' }, 'number.luxtronik2_heating_threshold_temperature': { platform: 'luxtronik2', translation_key: 'heating_threshold' } };
+    const lux = C._resolve({ preset: 'luxtronik', hc_count: 2 }, hassOf(toStates(luxStates), luxReg)).entities;
+    check(lux.heating_limit === 'number.luxtronik2_heating_threshold_temperature' && lux.hc2_heating_limit === undefined,
+      `#427: Luxtronik maps its one heating threshold by translation key, to circuit 1 only (${lux.heating_limit}, ${lux.hc2_heating_limit})`);
+    const luxOff = C._resolve({ preset: 'luxtronik' }, hassOf(toStates({ 'sensor.luxtronik2_status': 'heating' }), { 'sensor.luxtronik2_status': luxReg['sensor.luxtronik2_status'] })).entities;
+    check(luxOff.heating_limit === undefined, '#427: Luxtronik without the (disabled by default) threshold maps none');
+    const presetIds = (preset, prefix, hc, states = {}) => HFC_PRESETS[preset].entities(prefix, { hp: 1, dhw: 1, buffer: 1, hc }, C._ctx(hassOf(toStates(states), {}), undefined, { hp: 1, dhw: 1, buffer: 1, hc }));
+    const ems = presetIds('emsesp', '', 2, { 'number.thermostat_hc2_summer_temperature': ['17', '°C'] });
+    check(JSON.stringify(ems.heating_limit) === JSON.stringify(['number.thermostat_hc2_summertemp', 'number.thermostat_hc2_summer_temperature']),
+      `#427: EMS-ESP offers the summer temperature of the circuit, short and long ids (${JSON.stringify(ems.heating_limit)})`);
+    check(presetIds('vaillant', 'home', 1).heating_limit === 'number.home_circuit_1_heat_demand_limited_by_outside_temperature',
+      '#427: myPyllant maps the outdoor limit of the heat demand of the circuit');
+    check(presetIds('heishamon', 'panasonic_heat_pump', 1).heating_limit === 'number.panasonic_heat_pump_main_heating_off_outdoor_temp'
+      && presetIds('heishamon', 'panasonic_heat_pump', 2).heating_limit === 'number.panasonic_heat_pump_main_heating_off_outdoor_temp',
+      '#427: HeishaMon maps the one heating cutoff of the heat pump');
+  }
+
+  // 52. #630: a series buffer with temperature sensors of its own (top, middle, bottom) shows their values in the tank and takes its
+  // colour from them; its name moves above the tank. Without them the tank keeps the tint of the return. The sensors do not turn it
+  // into a parallel buffer.
+  {
+    const st = (extra = {}) => toStates({ 'sensor.f': ['38', '°C'], 'sensor.r': ['33', '°C'], 'sensor.c': ['30', 'Hz'], 'binary_sensor.d': 'off',
+      'sensor.sbt': ['36.5', '°C'], 'sensor.sbm': ['34', '°C'], 'sensor.sbb': ['31.5', '°C'], ...extra });
+    const ents = { flow: 'sensor.f', return: 'sensor.r', compressor: 'sensor.c', defrost: 'binary_sensor.d' };
+    const three = { series_buffer_top: 'sensor.sbt', series_buffer_middle: 'sensor.sbm', series_buffer_bottom: 'sensor.sbb' };
+    const q = (c, id) => c.shadowRoot.getElementById(id);
+    let card = mount({ entities: { ...ents, ...three }, series_buffer: true }, hassOf(st())); await wait(20);
+    const vals = ['top', 'middle', 'bottom'].map((p) => q(card, `t-series-buffer-${p}`));
+    check(q(card, 'sb-tank') && !q(card, 't-buf-top') && vals.every(Boolean), '#630: the sensors keep the series buffer and add their values to it');
+    check(vals.map((v) => v.textContent).join('|') === '36.5 °C|34.0 °C|31.5 °C' && vals.every((v) => v.classList.contains('sb-val')),
+      `#630: three values from top to bottom (${vals.map((v) => v.textContent).join('|')})`);
+    check(+vals[0].getAttribute('y') < +vals[1].getAttribute('y') && +vals[1].getAttribute('y') < +vals[2].getAttribute('y')
+      && vals.every((v) => v.closest('.tap')?.dataset.entity), '#630: each value stands at its height and opens its sensor');
+    const tank = q(card, 'sb-tank');
+    const stops = ['top', 'middle', 'bottom'].map((p) => q(card, `g-series-buffer-${p}`)?.getAttribute('stop-color'));
+    check(tank.getAttribute('fill') === 'url(#g-sb)' && !tank.style.fill && stops.every(Boolean) && stops[0] === card._tankColor(36.5, card._tankScale('buffer_scale')),
+      `#630: the tank takes its colours from the sensors, on the scale of the buffer (${stops.join(', ')})`);
+    const title = card.shadowRoot.querySelector('.series-title');
+    check(title.classList.contains('above') && +title.getAttribute('y') < +tank.getAttribute('y'), '#630: with sensors the name stands above the tank');
+    card.hass = hassOf(st({ 'sensor.sbt': ['40', '°C'] })); await wait(5);
+    check(vals[0].textContent === '40.0 °C' && q(card, 'g-series-buffer-top').getAttribute('stop-color') === card._tankColor(40, card._tankScale('buffer_scale')),
+      '#630: a new reading updates value and colour');
+    card.remove();
+    // One sensor: one large value; it also works without a bypass valve.
+    card = mount({ entities: { ...ents, series_buffer_middle: 'sensor.sbm' }, series_buffer: true, series_bypass: false }, hassOf(st())); await wait(20);
+    const one = q(card, 't-series-buffer-middle');
+    check(one?.classList.contains('tank-temp') && one.textContent === '34.0 °C' && !q(card, 't-series-buffer-top') && !q(card, 'sb-arrow'),
+      `#630: one sensor gives one large value, also without a bypass valve (${one?.textContent})`);
+    card.remove();
+    // Without sensors nothing changes: the name in the tank, the tint of the return.
+    card = mount({ entities: ents, series_buffer: true }, hassOf(st())); await wait(20);
+    check(!card.shadowRoot.querySelector('.series-title.above') && !q(card, 'g-sb') && /color-mix/.test(q(card, 'sb-tank').style.fill),
+      '#630: without sensors the series buffer stays as it was');
+    card.remove();
+    // In Fahrenheit a long value is made smaller to fit the tank.
+    card = mount({ entities: { ...ents, series_buffer_top: 'sensor.sbt' }, series_buffer: true }, hassOf(st({ 'sensor.sbt': ['104.5', '°F'] }))); await wait(30);
+    const wide = q(card, 't-series-buffer-top');
+    check(wide.getComputedTextLength() <= 104.5 && wide.getAttribute('data-fit') === '104', `#630: a long value fits the tank (${wide.textContent}, ${wide.getComputedTextLength().toFixed(1)})`);
+    card.remove();
+    const keys = C._formSchema({ series_buffer: true }).schema.flatMap(function keysOf(n) { return n.schema ? n.schema.flatMap(keysOf) : [n.name]; });
+    const lab = C._formSchema({}).computeLabel;
+    check(['series_buffer_top', 'series_buffer_middle', 'series_buffer_bottom'].every((k) => keys.includes(k)) && lab({ name: 'series_buffer_top' }) === 'Series buffer top (°C)',
+      `#630: the editor offers the three sensors (${lab({ name: 'series_buffer_top' })})`);
+  }
+
   // 53. #315: the house overview wrote "19.4 / 20.0 °C" without saying which value is the target. A row now shows the room
   // temperature and names the target ("Target 20.0") only while the room is more than 0.5 K off it, as the comfort dot does; the
   // label names both values in words. The named target stands in smaller type and fits beside the name column in every language.
