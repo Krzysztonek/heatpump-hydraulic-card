@@ -10459,6 +10459,54 @@
       '#427: HeishaMon maps the one heating cutoff of the heat pump');
   }
 
+  // 52. #630: a series buffer with temperature sensors of its own (top, middle, bottom) shows their values in the tank and takes its
+  // colour from them; its name moves above the tank. Without them the tank keeps the tint of the return. The sensors do not turn it
+  // into a parallel buffer.
+  {
+    const st = (extra = {}) => toStates({ 'sensor.f': ['38', '°C'], 'sensor.r': ['33', '°C'], 'sensor.c': ['30', 'Hz'], 'binary_sensor.d': 'off',
+      'sensor.sbt': ['36.5', '°C'], 'sensor.sbm': ['34', '°C'], 'sensor.sbb': ['31.5', '°C'], ...extra });
+    const ents = { flow: 'sensor.f', return: 'sensor.r', compressor: 'sensor.c', defrost: 'binary_sensor.d' };
+    const three = { series_buffer_top: 'sensor.sbt', series_buffer_middle: 'sensor.sbm', series_buffer_bottom: 'sensor.sbb' };
+    const q = (c, id) => c.shadowRoot.getElementById(id);
+    let card = mount({ entities: { ...ents, ...three }, series_buffer: true }, hassOf(st())); await wait(20);
+    const vals = ['top', 'middle', 'bottom'].map((p) => q(card, `t-series-buffer-${p}`));
+    check(q(card, 'sb-tank') && !q(card, 't-buf-top') && vals.every(Boolean), '#630: the sensors keep the series buffer and add their values to it');
+    check(vals.map((v) => v.textContent).join('|') === '36.5 °C|34.0 °C|31.5 °C' && vals.every((v) => v.classList.contains('sb-val')),
+      `#630: three values from top to bottom (${vals.map((v) => v.textContent).join('|')})`);
+    check(+vals[0].getAttribute('y') < +vals[1].getAttribute('y') && +vals[1].getAttribute('y') < +vals[2].getAttribute('y')
+      && vals.every((v) => v.closest('.tap')?.dataset.entity), '#630: each value stands at its height and opens its sensor');
+    const tank = q(card, 'sb-tank');
+    const stops = ['top', 'middle', 'bottom'].map((p) => q(card, `g-series-buffer-${p}`)?.getAttribute('stop-color'));
+    check(tank.getAttribute('fill') === 'url(#g-sb)' && !tank.style.fill && stops.every(Boolean) && stops[0] === card._tankColor(36.5, card._tankScale('buffer_scale')),
+      `#630: the tank takes its colours from the sensors, on the scale of the buffer (${stops.join(', ')})`);
+    const title = card.shadowRoot.querySelector('.series-title');
+    check(title.classList.contains('above') && +title.getAttribute('y') < +tank.getAttribute('y'), '#630: with sensors the name stands above the tank');
+    card.hass = hassOf(st({ 'sensor.sbt': ['40', '°C'] })); await wait(5);
+    check(vals[0].textContent === '40.0 °C' && q(card, 'g-series-buffer-top').getAttribute('stop-color') === card._tankColor(40, card._tankScale('buffer_scale')),
+      '#630: a new reading updates value and colour');
+    card.remove();
+    // One sensor: one large value; it also works without a bypass valve.
+    card = mount({ entities: { ...ents, series_buffer_middle: 'sensor.sbm' }, series_buffer: true, series_bypass: false }, hassOf(st())); await wait(20);
+    const one = q(card, 't-series-buffer-middle');
+    check(one?.classList.contains('tank-temp') && one.textContent === '34.0 °C' && !q(card, 't-series-buffer-top') && !q(card, 'sb-arrow'),
+      `#630: one sensor gives one large value, also without a bypass valve (${one?.textContent})`);
+    card.remove();
+    // Without sensors nothing changes: the name in the tank, the tint of the return.
+    card = mount({ entities: ents, series_buffer: true }, hassOf(st())); await wait(20);
+    check(!card.shadowRoot.querySelector('.series-title.above') && !q(card, 'g-sb') && /color-mix/.test(q(card, 'sb-tank').style.fill),
+      '#630: without sensors the series buffer stays as it was');
+    card.remove();
+    // In Fahrenheit a long value is made smaller to fit the tank.
+    card = mount({ entities: { ...ents, series_buffer_top: 'sensor.sbt' }, series_buffer: true }, hassOf(st({ 'sensor.sbt': ['104.5', '°F'] }))); await wait(30);
+    const wide = q(card, 't-series-buffer-top');
+    check(wide.getComputedTextLength() <= 104.5 && wide.getAttribute('data-fit') === '104', `#630: a long value fits the tank (${wide.textContent}, ${wide.getComputedTextLength().toFixed(1)})`);
+    card.remove();
+    const keys = C._formSchema({ series_buffer: true }).schema.flatMap(function keysOf(n) { return n.schema ? n.schema.flatMap(keysOf) : [n.name]; });
+    const lab = C._formSchema({}).computeLabel;
+    check(['series_buffer_top', 'series_buffer_middle', 'series_buffer_bottom'].every((k) => keys.includes(k)) && lab({ name: 'series_buffer_top' }) === 'Series buffer top (°C)',
+      `#630: the editor offers the three sensors (${lab({ name: 'series_buffer_top' })})`);
+  }
+
   log.push(`${checks} checks, ${fails.length} failed`);
   document.getElementById('log').textContent = [...log, ...fails.map((f) => `FAIL ${f}`)].join('\n');
   document.getElementById('result').textContent = fails.length ? 'FAIL' : 'PASS';

@@ -369,6 +369,9 @@
     if (c.dhw === 'tit') config.dhw_type = 'tank_in_tank';
     if (c.storage.startsWith('series')) config.series_buffer = true;
     if (c.storage === 'series-fixed') config.series_bypass = false;
+    // The series buffer with a bypass valve has sensors of its own (#630): three, two or one, so each placement of the values is drawn.
+    if (c.storage === 'series') Object.assign(ent, [{ series_buffer_top: 'sensor.t_sb_top', series_buffer_middle: 'sensor.t_sb_middle', series_buffer_bottom: 'sensor.t_sb_bottom' },
+      { series_buffer_top: 'sensor.t_sb_top', series_buffer_bottom: 'sensor.t_sb_bottom' }, { series_buffer_middle: 'sensor.t_sb_middle' }][idx % 3]);
     if (c.primary) config.primary_pump = true;
     if (c.boiler) Object.assign(ent, { boiler_state: 'binary_sensor.t_boiler', boiler_power: 'sensor.t_boiler_power', boiler_flow: 'sensor.t_boiler_flow' });
     if (c.hybrid) {
@@ -401,6 +404,7 @@
       'binary_sensor.t_valve': st === 'dhw' ? 'on' : 'off', 'sensor.t_dhw_top': ['49', '°C'], 'sensor.t_dhw_middle': ['44', '°C'], 'sensor.t_dhw_bottom': ['38', '°C'],
       'sensor.t_collector': ['61', '°C'], 'binary_sensor.t_solar_pump': ['dhw', 'idle'].includes(st) ? 'on' : 'off',
       'sensor.t_buffer_top': ['34', '°C'], 'sensor.t_buffer_bottom': ['29', '°C'],
+      'sensor.t_sb_top': ['33.5', '°C'], 'sensor.t_sb_middle': ['31', '°C'], 'sensor.t_sb_bottom': ['28.5', '°C'],
       'sensor.t_heater': st === 'defrost' ? '1' : '0', 'sensor.t_dhw_heater': st === 'dhw' ? '1' : '0', 'sensor.t_buffer_heater': st === 'defrost' ? '2' : '0',
       'sensor.t_pv': ['2100', 'W'], 'sensor.t_battery': ['0', 'W'], 'sensor.t_grid': [run ? '300' : '0', 'W'],
       'binary_sensor.t_boiler': c.boiler && ['heat', 'idle'].includes(st) ? 'on' : 'off', 'sensor.t_boiler_power': [c.boiler && ['heat', 'idle'].includes(st) ? '8000' : '0', 'W'],
